@@ -1311,6 +1311,7 @@ function migrateState(){
         if(r.refId===undefined) r.refId = '';
       });
       if(lv.specialUnitReward===undefined) lv.specialUnitReward = '';
+      if(!Array.isArray(lv.specialUnitRewards)) lv.specialUnitRewards = lv.specialUnitReward ? [lv.specialUnitReward] : [];
       if(lv.specialUnitRewardCondition===undefined) lv.specialUnitRewardCondition = '';
     });
   });
@@ -1959,6 +1960,7 @@ function renderStageLevelPage(){
     if(!Array.isArray(draftStageLevel.lootCards)) draftStageLevel.lootCards = [];
     if(!Array.isArray(draftStageLevel.rewards)) draftStageLevel.rewards = [];
     if(draftStageLevel.specialUnitReward===undefined) draftStageLevel.specialUnitReward = '';
+    if(!Array.isArray(draftStageLevel.specialUnitRewards)) draftStageLevel.specialUnitRewards = draftStageLevel.specialUnitReward ? [draftStageLevel.specialUnitReward] : [];
     if(draftStageLevel.specialUnitRewardCondition===undefined) draftStageLevel.specialUnitRewardCondition = '';
     container.innerHTML = `
       <div class="page-toolbar">
@@ -1995,28 +1997,28 @@ function renderStageLevelPage(){
       </div>
       <div class="edit-field">
         <span class="edit-label">特殊获得单位（可选）</span>
-        <div class="hint" style="margin-bottom:10px;">如果通关这一关能特殊获得某个单位（比如打赢 Boss 直接给单位），在这里选它——选好之后，那个单位自己的页面也会显示"从这一关获得"。</div>
+        <div class="hint" style="margin-bottom:10px;">如果通关这一关能特殊获得某个单位（比如打赢 Boss 直接给单位），在这里选它（可以选多个单位）——选好之后，每个单位自己的页面也会显示"从这一关获得"。</div>
         ${(()=>{
-          const su = draftStageLevel.specialUnitReward ? state.units.find(x=>x.id===draftStageLevel.specialUnitReward) : null;
-          if(su){
-            return `<div class="sub-card" style="display:flex;align-items:center;gap:12px;">
+          const ids = Array.isArray(draftStageLevel.specialUnitRewards) ? draftStageLevel.specialUnitRewards : [];
+          const sel = ids.map(id=>state.units.find(x=>x.id===id)).filter(Boolean);
+          const selectedHtml = sel.map(su=>`<div class="sub-card" style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
               ${su.image ? `<img class="mark-icon-preview" src="${escapeHtml(String(su.image))}">` : `<div class="mark-icon-placeholder"></div>`}
               <div style="flex:1;font-weight:600;">${escapeHtml(su.name)}</div>
-              <button class="btn btn-danger" type="button" data-action="clearSpecialUnitReward">移除</button>
-            </div>`;
-          }
-          const remaining = state.units;
+              <button class="btn btn-danger" type="button" data-action="clearSpecialUnitReward" data-unit-id="${su.id}">移除</button>
+            </div>`).join('');
+          const remaining = state.units.filter(u=>!ids.includes(u.id));
           const key = 'stagelevel-special-unit-'+level.id;
           const isOpen = openPickerKeys.has(key);
           const searchHtml = `<input type="text" class="entity-picker-search" placeholder="搜索单位名称...">`;
-          return `<details class="entity-picker" data-picker-key="${key}"${isOpen?' open':''}>
-            <summary class="btn btn-gold">+ 选择特殊获得单位</summary>
+          const pickerHtml = remaining.length ? `<details class="entity-picker" data-picker-key="${key}"${isOpen?' open':''}>
+            <summary class="btn btn-gold">${sel.length ? '+ 再添加一个特殊获得单位' : '+ 选择特殊获得单位'}</summary>
             <div class="entity-picker-list">
               ${searchHtml}
-              <div class="entity-picker-items">${remaining.map(u2=>`<button type="button" class="entity-picker-item" data-action="setSpecialUnitReward" data-unit-id="${u2.id}" data-search="${escapeHtml(((u2.name||'')+' '+(u2.englishName||'')).toLowerCase())}">${u2.image?`<img src="${escapeHtml(String(u2.image))}">`:''}${escapeHtml(u2.name)}</button>`).join('') || '<div class="empty-hint">还没有单位</div>'}</div>
+              <div class="entity-picker-items">${remaining.map(u2=>`<button type="button" class="entity-picker-item" data-action="setSpecialUnitReward" data-unit-id="${u2.id}" data-search="${escapeHtml(((u2.name||'')+' '+(u2.englishName||'')).toLowerCase())}">${u2.image?`<img src="${escapeHtml(String(u2.image))}">`:''}${escapeHtml(u2.name)}</button>`).join('')}</div>
               <div class="entity-picker-noresult" style="display:none;">没有匹配的单位</div>
             </div>
-          </details>`;
+          </details>` : '<div class="hint">所有单位都已经选了</div>';
+          return selectedHtml + pickerHtml;
         })()}
         <textarea class="edit-textarea" style="margin-top:10px;" data-bind="specialUnitRewardCondition" placeholder="获得条件（可选），比如：
 1. 在关卡开始前...
@@ -2125,7 +2127,8 @@ function renderStageLevelPage(){
       level.modifiers = draftStageLevel.modifiers || [];
       level.lootCards = draftStageLevel.lootCards || [];
       level.rewards = draftStageLevel.rewards || [];
-      level.specialUnitReward = draftStageLevel.specialUnitReward || '';
+      level.specialUnitRewards = Array.isArray(draftStageLevel.specialUnitRewards) ? draftStageLevel.specialUnitRewards.filter((id, i, arr)=>arr.indexOf(id) === i) : [];
+    level.specialUnitReward = level.specialUnitRewards[0] || '';
       level.specialUnitRewardCondition = draftStageLevel.specialUnitRewardCondition || '';
       editMode = false; draftStageLevel = null;
       await saveData(false);
@@ -2217,12 +2220,15 @@ function renderStageLevelPage(){
     </a>`;
   }).join('')}</div>` : ''}` : '';
 
-  const specialUnit = level.specialUnitReward ? state.units.find(u2=>u2.id===level.specialUnitReward) : null;
-  const specialUnitHtml = specialUnit ? (()=>{
-    const rarityObj = specialUnit.rarity ? state.rarities.find(x=>x.id===specialUnit.rarity) : null;
-    const color = (rarityObj && rarityObj.color) || '#c9a24b';
+  const specialUnits = (Array.isArray(level.specialUnitRewards) ? level.specialUnitRewards : (level.specialUnitReward ? [level.specialUnitReward] : [])).map(id=>state.units.find(u2=>u2.id===id)).filter(Boolean);
+  const specialUnitHtml = specialUnits.length ? (()=>{
     const conditionHtml = level.specialUnitRewardCondition ? `<div class="content-body" style="font-size:13px;color:var(--text-dim);margin-top:6px;">${renderLinkedText(level.specialUnitRewardCondition)}</div>` : '';
-    return `<div style="margin-bottom:20px;"><div class="mark-row-list"><a href="${viewToHash({type:'unit', id:specialUnit.id})}" class="badge" data-view="unit" data-id="${specialUnit.id}" style="background:${color};color:#fff;font-weight:700;cursor:pointer;text-decoration:none;">🎁 ${escapeHtml(specialUnit.name)}</a></div>${conditionHtml}</div>`;
+    const badges = specialUnits.map(specialUnit=>{
+      const rarityObj = specialUnit.rarity ? state.rarities.find(x=>x.id===specialUnit.rarity) : null;
+      const color = (rarityObj && rarityObj.color) || '#c9a24b';
+      return `<a href="${viewToHash({type:'unit', id:specialUnit.id})}" class="badge" data-view="unit" data-id="${specialUnit.id}" style="background:${color};color:#fff;font-weight:700;cursor:pointer;text-decoration:none;">🎁 ${escapeHtml(specialUnit.name)}</a>`;
+    }).join('');
+    return `<div style="margin-bottom:20px;"><div class="mark-row-list">${badges}</div>${conditionHtml}</div>`;
   })() : '';
 
   container.innerHTML = `
@@ -5806,8 +5812,8 @@ function handleDraftAction(ds, draft, el){
     draft.rewards.push({id:uid(), name:'', amount:'', image:''});
   }
   else if(action==='removeStageReward') draft.rewards.splice(idx,1);
-  else if(action==='setSpecialUnitReward') draft.specialUnitReward = ds.unitId;
-  else if(action==='clearSpecialUnitReward') draft.specialUnitReward = '';
+  else if(action==='setSpecialUnitReward'){ if(!Array.isArray(draft.specialUnitRewards)) draft.specialUnitRewards = []; if(!draft.specialUnitRewards.includes(ds.unitId)) draft.specialUnitRewards.push(ds.unitId); }
+  else if(action==='clearSpecialUnitReward') draft.specialUnitRewards = (draft.specialUnitRewards || []).filter(id=>id !== ds.unitId);
   else if(action==='addShopItem'){ if(!Array.isArray(draft.shop)) draft.shop=[]; draft.shop.push({id:uid(), refType:'', refId:'', quantity:'', price:''}); }
   else if(action==='removeShopItem') draft.shop.splice(idx,1);
   else if(action==='toggleOdysseyUnit'){
@@ -6573,7 +6579,7 @@ function renderUnit(){
   // stage data.
   const specialUnitStageLevels = [];
   state.stages.forEach(s=>{
-    (s.levels||[]).forEach(lv=>{ if(lv.specialUnitReward===unit.id) specialUnitStageLevels.push({stage:s, level:lv}); });
+    (s.levels||[]).forEach(lv=>{ if(Array.isArray(lv.specialUnitRewards) ? lv.specialUnitRewards.includes(unit.id) : lv.specialUnitReward===unit.id) specialUnitStageLevels.push({stage:s, level:lv}); });
   });
   const specialUnitStageLevelsHtml = specialUnitStageLevels.length ? `<div class="mark-row-list">${specialUnitStageLevels.map(({stage:s,level:lv})=>{
     return `<a href="${viewToHash({type:'stageLevel', id: s.id+'__'+lv.id})}" class="mark-chip" data-view="stageLevel" data-id="${s.id}__${lv.id}" style="${coloredChipStyle('#b8544a')}cursor:pointer;">🎁 ${escapeHtml(s.name)} / ${escapeHtml(lv.name)}</a>`;
