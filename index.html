@@ -107,6 +107,7 @@ a.floor-card{text-decoration:none;color:inherit;transition:border-color .15s, tr
 .unit-mention[data-mention-type="unit"]{color:var(--mention-unit,var(--gold));border-bottom-color:var(--mention-unit,var(--gold-dim));}
 .unit-mention[data-mention-type="family"]{color:var(--mention-family,var(--gold));border-bottom-color:var(--mention-family,var(--gold-dim));}
 .unit-mention[data-mention-type="memory"]{color:var(--mention-memory,var(--gold));border-bottom-color:var(--mention-memory,var(--gold-dim));}
+.unit-mention[data-mention-type="stage"],.unit-mention[data-mention-type="stageLevel"]{color:var(--mention-stage,var(--gold));border-bottom-color:var(--mention-stage,var(--gold-dim));}
 .unit-mention[data-mention-type="item"]{color:var(--mention-item,var(--gold));border-bottom-color:var(--mention-item,var(--gold-dim));}
 .unit-mention:hover{background:rgba(201,162,75,.16);}
 .team-folded-strip{display:flex;gap:6px;flex-wrap:wrap;padding-top:2px;}
@@ -3059,7 +3060,9 @@ function getUnitMentionIndex(){
     ...state.units.map(e=>({e, type:'unit'})),
     ...state.families.map(e=>({e, type:'family'})),
     ...state.memories.map(e=>({e, type:'memory'})),
-    ...state.items.map(e=>({e, type:'item'}))
+    ...state.items.map(e=>({e, type:'item'})),
+    ...(state.stages || []).map(e=>({e, type:'stage'})),
+    ...(state.stages || []).flatMap(s=>(s.levels || []).map(lv=>({e:{id: s.id + '__' + lv.id, name: lv.name, englishName: lv.englishName}, type:'stageLevel'})))
   ];
   const sig = all.map(x=>x.type + '|' + x.e.id + '|' + (x.e.name||'') + '|' + (x.e.englishName||'')).join('\n');
   if(unitMentionCache.sig === sig) return unitMentionCache;
@@ -8682,8 +8685,8 @@ function renderSettings(){
 
     <details class="settings-block">
       <summary class="section-label" style="margin-top:0;">链接颜色（自动链接）</summary>
-      <div class="hint" style="margin-bottom:14px;">说明、被动、技能等文字里，自动变成链接的单位、使魔、记忆、道具名字，可以分别设定颜色。没设定的显示默认的金色。</div>
-      ${[['unit','单位'],['family','使魔'],['memory','记忆'],['item','道具']].map(([k, label])=>{
+      <div class="hint" style="margin-bottom:14px;">说明、被动、技能等文字里，自动变成链接的单位、使魔、记忆、道具名字，可以分别设定颜色。没设定的显示默认的金色。「关卡」包括关卡分类和每一个关卡。</div>
+      ${[['unit','单位'],['family','使魔'],['memory','记忆'],['item','道具'],['stage','关卡']].map(([k, label])=>{
         const c = (state.linkColors && state.linkColors[k]) || '';
         return `<div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
           <span style="width:48px;">${label}</span>
@@ -9031,7 +9034,7 @@ function applyPendingSettingsFocus(container){
 
 function applyLinkColors(){
   const root = document.documentElement;
-  ['unit', 'family', 'memory', 'item'].forEach(k=>{
+  ['unit', 'family', 'memory', 'item', 'stage'].forEach(k=>{
     const c = state.linkColors && state.linkColors[k];
     if(c && /^#[0-9a-fA-F]{3,8}$/.test(c)) root.style.setProperty('--mention-' + k, c);
     else root.style.removeProperty('--mention-' + k);
