@@ -2206,7 +2206,7 @@ function renderStageLevelPage(){
   const linkedRewards = (level.rewards||[]).filter(r=>r.refType && r.refId && refEntity(r.refType, r.refId));
   const levelRewardsHtml = (textRewards.length || linkedRewards.length) ? `${textRewards.length ? `<div class="mark-row-list" style="margin-bottom:14px;">${textRewards.map(r=>{
     const icon = r.image ? `<img src="${escapeHtml(String(r.image))}">` : '';
-    return `<span class="mark-chip" style="background:var(--card);border:1px solid var(--gold-dim);color:var(--gold);">${icon}${escapeHtml(r.name)}${r.amount ? ` ×${formatNumberDisplay(escapeHtml(r.amount))}` : ''}</span>`;
+    return `<span class="mark-chip" style="background:var(--card);border:1px solid var(--gold-dim);color:var(--gold);">${icon}${autoLinkUnitNames(escapeHtml(r.name), [currentView.id])}${r.amount ? ` ×${formatNumberDisplay(escapeHtml(r.amount))}` : ''}</span>`;
   }).join('')}</div>` : ''}${linkedRewards.length ? `<div class="shop-item-grid" style="margin-bottom:20px;">${linkedRewards.map(r=>{
     const e = refEntity(r.refType, r.refId);
     let tagLabel = REF_TYPE_LABELS[r.refType], tagStyle = '';
@@ -6575,7 +6575,7 @@ function renderUnit(){
     return `<span class="mark-chip" style="${coloredChipStyle(m.color)}" title="${escapeHtml(m.description||m.name)}">${icon}${escapeHtml(m.name)}</span>`;
   }).join('') : '';
   const questlineHtml = (unit.questline&&unit.questline.length) ? `<ol class="questline-list">${unit.questline.map(q=>
-    `<li><div class="questline-step-name">${escapeHtml(q.name)}</div>${q.description ? `<div class="questline-step-desc">${escapeHtml(q.description)}</div>` : ''}</li>`
+    `<li><div class="questline-step-name">${escapeHtml(q.name)}</div>${q.description ? `<div class="questline-step-desc">${autoLinkUnitNames(escapeHtml(q.description), [unit.id])}</div>` : ''}</li>`
   ).join('')}</ol>` : '';
   // Reverse lookup: which stage levels list this unit as their "special unit reward".
   // Computed on the fly (not stored on the unit) so it can never drift out of sync with the actual
@@ -6697,7 +6697,7 @@ function renderUnit(){
         <div class="skin-card-name">${escapeHtml(s.name)}</div>
         ${seriesObj ? `<div class="skin-card-tags"><span class="skin-card-series-tag" style="${dimChipStyle(seriesObj.color)}">${escapeHtml(seriesObj.name)}</span></div>` : ''}
         ${extraMediaHtml}
-        ${s.obtainWay ? `<div class="skin-card-obtain">${escapeHtml(s.obtainWay)}</div>` : ''}
+        ${s.obtainWay ? `<div class="skin-card-obtain">${autoLinkUnitNames(escapeHtml(s.obtainWay), [unit.id])}</div>` : ''}
         ${s.referenceUrl ? `<div class="skin-card-ref">${isLink ? `<a href="${escapeHtml(s.referenceUrl)}" target="_blank" rel="noopener noreferrer">🔗 参考来源</a>` : `<span title="${escapeHtml(s.referenceUrl)}">🔗 ${escapeHtml(s.referenceUrl)}</span>`}</div>` : ''}
       </div>
     </div>`;
