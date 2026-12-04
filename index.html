@@ -725,7 +725,7 @@ a.team-name:hover{color:var(--gold);}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>
 
-let state = { siteTitle:'动漫先锋 (Anime Vanguard) Wiki', updateLog:[], units:[], items:[], itemCategories:[], families:[], memories:[], tierlist:{content:''}, teams:[], memoryTraits:[], linkColors:{}, marks:[], markCategories:[], groups:[], elements:[], series:[], rarities:[], traits:[], adminEmails:[], obtainMethods:[], odyssey:{intro:'', unitIds:[], characterCards:[], basicCards:[], floors:[]}, attackTypes:[], enemyMechanics:[], enemyMechanicCategories:[], stages:[], upgrades:[] };
+let state = { siteTitle:'动漫先锋 (Anime Vanguard) Wiki', updateLog:[], units:[], items:[], itemCategories:[], families:[], memories:[], tierlist:{content:''}, teams:[], memoryTraits:[], linkColors:{}, autoLinkTypes:{}, marks:[], markCategories:[], groups:[], elements:[], series:[], rarities:[], traits:[], adminEmails:[], obtainMethods:[], odyssey:{intro:'', unitIds:[], characterCards:[], basicCards:[], floors:[]}, attackTypes:[], enemyMechanics:[], enemyMechanicCategories:[], stages:[], upgrades:[] };
 let currentView = {type:'home'};
 let viewHistory = [];
 let traitPreviewOverrides = {};
@@ -1112,6 +1112,7 @@ function defaultData(){
     teams:[],
     memoryTraits:[],
     linkColors:{},
+    autoLinkTypes:{},
     tierlist:{content:'# 分级榜\n\n在这里整理你的单位强度排名。\n\n**S级**\n- 炎焰骑士\n\n**A级**\n\n**B级**'},
     marks:[
       {id:uid(), name:'持续伤害', image:'', color:'#b8544a'},
@@ -1215,6 +1216,7 @@ function migrateState(){
   if(!Array.isArray(state.teams)) state.teams = [];
   if(!Array.isArray(state.memoryTraits)) state.memoryTraits = [];
   if(!state.linkColors || typeof state.linkColors !== 'object' || Array.isArray(state.linkColors)) state.linkColors = {};
+  if(!state.autoLinkTypes || typeof state.autoLinkTypes !== 'object' || Array.isArray(state.autoLinkTypes)) state.autoLinkTypes = {};
   if(!Array.isArray(state.obtainMethods)) state.obtainMethods = [];
   if(!Array.isArray(state.attackTypes)) state.attackTypes = [];
   state.attackTypes.forEach(t=>{
@@ -2575,7 +2577,7 @@ document.getElementById('loginSubmitBtn').addEventListener('click', async ()=>{
 const ENTITY_COLLECTIONS = ['units','items','families','memories'];
 // Every top-level piece of "site config" data gets its own small document in the `meta` collection.
 // To give something new its own document in the future, just add its state key to this list.
-const META_KEYS = ['siteTitle','updateLog','tierlist','marks','markCategories','groups','elements','series','rarities','traits','adminEmails','gradientAnimation','backupLock','teams','memoryTraits','linkColors','obtainMethods','odyssey','attackTypes','enemyMechanics','enemyMechanicCategories','modifiers','lootCards','stages','upgrades','itemCategories'];
+const META_KEYS = ['siteTitle','updateLog','tierlist','marks','markCategories','groups','elements','series','rarities','traits','adminEmails','gradientAnimation','backupLock','teams','memoryTraits','linkColors','autoLinkTypes','obtainMethods','odyssey','attackTypes','enemyMechanics','enemyMechanicCategories','modifiers','lootCards','stages','upgrades','itemCategories'];
 
 async function fetchEntityCollection(name){
   const snap = await db.collection(name).get();
@@ -3056,6 +3058,7 @@ function unitNameColorStyle(value, isStatic){
 let unitMentionCache = { sig:'', re:null, map:null };
 
 function getUnitMentionIndex(){
+  const on = state.autoLinkTypes || {};
   const all = [
     ...state.units.map(e=>({e, type:'unit'})),
     ...state.families.map(e=>({e, type:'family'})),
@@ -3063,7 +3066,7 @@ function getUnitMentionIndex(){
     ...state.items.map(e=>({e, type:'item'})),
     ...(state.stages || []).map(e=>({e, type:'stage'})),
     ...(state.stages || []).flatMap(s=>(s.levels || []).map(lv=>({e:{id: s.id + '__' + lv.id, name: lv.name, englishName: lv.englishName}, type:'stageLevel'})))
-  ];
+  ].filter(x=>on[x.type === 'stageLevel' ? 'stage' : x.type] === true);
   const sig = all.map(x=>x.type + '|' + x.e.id + '|' + (x.e.name||'') + '|' + (x.e.englishName||'')).join('\n');
   if(unitMentionCache.sig === sig) return unitMentionCache;
   const cache = { sig, re:null, map:null };
@@ -8684,6 +8687,12 @@ function renderSettings(){
     </details>
 
     <details class="settings-block">
+      <summary class="section-label" style="margin-top:0;">自动链接（名字变成链接）</summary>
+      <div class="hint" style="margin-bottom:14px;">打开后，说明、被动、技能等文字里写到的名字，会自动变成可以点的链接。可以分别决定哪几种名字要自动变成链接，默认全部关闭。想让某一处不变成链接，在名字前面加一个 \\ 。</div>
+      ${[['unit','单位'],['family','使魔'],['memory','记忆'],['item','道具'],['stage','关卡（关卡分类和每一个关卡）']].map(([k, label])=>`<label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer;"><input type="checkbox" data-auto-link="${k}" ${(state.autoLinkTypes && state.autoLinkTypes[k] === true) ? 'checked' : ''}><span>${label}</span></label>`).join('')}
+    </details>
+
+    <details class="settings-block">
       <summary class="section-label" style="margin-top:0;">链接颜色（自动链接）</summary>
       <div class="hint" style="margin-bottom:14px;">说明、被动、技能等文字里，自动变成链接的单位、使魔、记忆、道具名字，可以分别设定颜色。没设定的显示默认的金色。「关卡」包括关卡分类和每一个关卡。</div>
       ${[['unit','单位'],['family','使魔'],['memory','记忆'],['item','道具'],['stage','关卡']].map(([k, label])=>{
@@ -8832,6 +8841,12 @@ function renderSettings(){
     const f = impInput.files[0];
     impInput.value = '';
     if(f) await importSettingsFromFile(f);
+  });
+  container.querySelectorAll('[data-auto-link]').forEach(cb=>{
+    cb.addEventListener('change', async ()=>{
+      state.autoLinkTypes[cb.dataset.autoLink] = cb.checked;
+      await saveData(true);
+    });
   });
   container.querySelectorAll('[data-link-color]').forEach(inp=>{
     inp.addEventListener('input', ()=>{
