@@ -3065,20 +3065,32 @@ function getUnitMentionIndex(){
     ...state.memories.map(e=>({e, type:'memory'})),
     ...state.items.map(e=>({e, type:'item'})),
     ...(state.stages || []).map(e=>({e, type:'stage'})),
-    ...(state.stages || []).flatMap(s=>(s.levels || []).map(lv=>({e:{id: s.id + '__' + lv.id, name: lv.name, englishName: lv.englishName}, type:'stageLevel'})))
+    ...(state.stages || []).flatMap(s=>(s.levels || []).map(lv=>({e:{id: s.id + '__' + lv.id, name: lv.name, englishName: lv.englishName, stageId: s.id}, type:'stageLevel'})))
   ].filter(x=>on[x.type === 'stageLevel' ? 'stage' : x.type] === true);
   const sig = all.map(x=>x.type + '|' + x.e.id + '|' + (x.e.name||'') + '|' + (x.e.englishName||'')).join('\n');
   if(unitMentionCache.sig === sig) return unitMentionCache;
   const cache = { sig, re:null, map:null };
   const byText = new Map();
-  const add = (text, id, type)=>{
+  const add = (text, id, type, stageId)=>{
     const t = String(text||'').trim();
     if(t.length < 2) return;
     const k = t.toLowerCase();
-    if(byText.has(k) && byText.get(k).id !== id) byText.set(k, {id:null, type, text:t});
-    else if(!byText.has(k)) byText.set(k, {id, type, text:t});
+    const cur = byText.get(k);
+    if(!cur){ byText.set(k, {id, type, text:t, stageId}); return; }
+    if(cur.id === id) return;
+    // a stage category and one of its OWN levels sharing a name (e.g. "Lebereo Raid" > "Lebereo Raid"): link to the category
+    if(cur.type === 'stage' && type === 'stageLevel' && stageId === cur.id) return;
+    if(cur.type === 'stageLevel' && type === 'stage' && cur.stageId === id){ byText.set(k, {id, type, text:t}); return; }
+    byText.set(k, {id:null, type, text:t}); // same text for two different things -> ambiguous, don't link
   };
-  all.forEach(x=>{ add(x.e.name, x.e.id, x.type); add(x.e.englishName, x.e.id, x.type); });
+  // names written like "中文名 (English name)" can be matched by the whole text, or by either part on its own
+  const nameParts = (name)=>{
+    const m = String(name||'').trim().match(/^(.+?)\s*[（(]\s*([^()（）]+?)\s*[)）]$/);
+    return m ? [m[1], m[2]] : [];
+  };
+  all.forEach(x=>{
+    [x.e.name, x.e.englishName, ...nameParts(x.e.name)].forEach(n=>add(n, x.e.id, x.type, x.e.stageId));
+  });
   const terms = [...byText.values()].filter(x=>x.id);
   if(terms.length){
     const esc = (s)=>escapeHtml(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
