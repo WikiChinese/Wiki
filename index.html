@@ -6786,7 +6786,7 @@ function renderUnit(){
     const t = state.obtainMethods.find(x=>x.id===id);
     if(!t) return '';
     return `<span class="mark-chip" style="${coloredChipStyle(t.color)}">${t.image?`<img src="${escapeHtml(String(t.image))}">`:''}${escapeHtml(t.name)}</span>`;
-  }).join('') : (unit.obtainWay ? `<span class="badge badge-common" style="background:var(--card);color:var(--text-faint);">获取：${escapeHtml(unit.obtainWay)}</span>` : '');
+  }).join('') : (unit.obtainWay ? `<span class="badge badge-common" style="background:var(--card);color:var(--text-faint);">获取：${autoLinkUnitNames(escapeHtml(unit.obtainWay), [unit.id])}</span>` : '');
 
   const statPlateHtml = '';
 
@@ -7817,7 +7817,7 @@ function renderSimpleEntity(type){
       <div class="meta-row">${rarityChipHtml}${memTraitChipHtml}${restrictChipHtml}${(entity.obtainMethods&&entity.obtainMethods.length) ? entity.obtainMethods.map(id=>{
         const t = state.obtainMethods.find(x=>x.id===id);
         return t ? `<span class="mark-chip" style="${coloredChipStyle(t.color)}">${t.image?`<img src="${escapeHtml(String(t.image))}">`:''}${escapeHtml(t.name)}</span>` : '';
-      }).join('') : (entity.obtainWay?`<span class="badge badge-common" style="background:var(--card);color:var(--text-faint);">获取：${escapeHtml(entity.obtainWay)}</span>`:'')}${marksHtml}</div>
+      }).join('') : (entity.obtainWay?`<span class="badge badge-common" style="background:var(--card);color:var(--text-faint);">获取：${autoLinkUnitNames(escapeHtml(entity.obtainWay), [entity.id])}</span>`:'')}${marksHtml}</div>
     </div>
     <div class="section-label">被动</div>
     ${passivesHtml}
