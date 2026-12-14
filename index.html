@@ -82,6 +82,9 @@
   .floor-card.dragging,.sub-card.dragging{opacity:.4;}
 .floor-card.drop-before,.sub-card.drop-before{box-shadow:0 -4px 0 var(--gold);}
 .floor-card.drop-after,.sub-card.drop-after{box-shadow:0 4px 0 var(--gold);}
+.skin-gallery-card.dragging{opacity:.4;}
+.skin-gallery-card.drop-before{box-shadow:-4px 0 0 var(--gold);}
+.skin-gallery-card.drop-after{box-shadow:4px 0 0 var(--gold);}
 .stage-drag-handle{cursor:grab;font-size:20px;line-height:1;color:var(--text-faint);padding:4px 6px;user-select:none;flex-shrink:0;}
 .stage-drag-handle:active{cursor:grabbing;}
 a.floor-card{text-decoration:none;color:inherit;transition:border-color .15s, transform .15s;cursor:pointer;}
@@ -740,7 +743,7 @@ a.team-name:hover{color:var(--gold);}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>
 
-let state = { siteTitle:'动漫先锋 (Anime Vanguard) Wiki', updateLog:[], units:[], items:[], itemCategories:[], families:[], memories:[], tierlist:{content:''}, teams:[], memoryTraits:[], linkColors:{}, autoLinkTypes:{}, marks:[], markCategories:[], groups:[], elements:[], series:[], rarities:[], traits:[], adminEmails:[], obtainMethods:[], odyssey:{intro:'', unitIds:[], characterCards:[], basicCards:[], floors:[]}, attackTypes:[], enemyMechanics:[], enemyMechanicCategories:[], stages:[], upgrades:[] };
+let state = { siteTitle:'动漫先锋 (Anime Vanguard) Wiki', updateLog:[], units:[], items:[], itemCategories:[], families:[], memories:[], tierlist:{content:''}, teams:[], memoryTraits:[], linkColors:{}, skinOrder:[], autoLinkTypes:{}, marks:[], markCategories:[], groups:[], elements:[], series:[], rarities:[], traits:[], adminEmails:[], obtainMethods:[], odyssey:{intro:'', unitIds:[], characterCards:[], basicCards:[], floors:[]}, attackTypes:[], enemyMechanics:[], enemyMechanicCategories:[], stages:[], upgrades:[] };
 let currentView = {type:'home'};
 let viewHistory = [];
 let traitPreviewOverrides = {};
@@ -1127,6 +1130,7 @@ function defaultData(){
     teams:[],
     memoryTraits:[],
     linkColors:{},
+    skinOrder:[],
     autoLinkTypes:{},
     tierlist:{content:'# 分级榜\n\n在这里整理你的单位强度排名。\n\n**S级**\n- 炎焰骑士\n\n**A级**\n\n**B级**'},
     marks:[
@@ -1230,6 +1234,7 @@ function migrateState(){
   if(typeof state.backupLock !== 'string') state.backupLock = '';
   if(!Array.isArray(state.teams)) state.teams = [];
   if(!Array.isArray(state.memoryTraits)) state.memoryTraits = [];
+  if(!Array.isArray(state.skinOrder)) state.skinOrder = [];
   if(!state.linkColors || typeof state.linkColors !== 'object' || Array.isArray(state.linkColors)) state.linkColors = {};
   if(!state.autoLinkTypes || typeof state.autoLinkTypes !== 'object' || Array.isArray(state.autoLinkTypes)) state.autoLinkTypes = {};
   if(!Array.isArray(state.obtainMethods)) state.obtainMethods = [];
@@ -1753,14 +1758,14 @@ function stageRewardEditRowHtml(r, i){
 
 // Drag with the mouse to reorder a vertical list. A gold line shows where the item will land (above or below the one you hover).
 // handleSel: if given, only that grip starts the drag (so inputs inside the row stay usable); otherwise the whole item is draggable.
-function enableDragReorder(listEl, itemSel, handleSel, onReorder){
+function enableDragReorder(listEl, itemSel, handleSel, onReorder, axis){
   let src = null;
   const items = ()=>[...listEl.querySelectorAll(itemSel)];
   const clear = ()=>items().forEach(x=>x.classList.remove('dragging', 'drop-before', 'drop-after'));
   items().forEach(item=>{
     const grip = handleSel ? item.querySelector(handleSel) : item;
     if(!grip) return;
-    const isAfter = (e)=>{ const r = item.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
+    const isAfter = (e)=>{ const r = item.getBoundingClientRect(); return axis === 'x' ? (e.clientX > r.left + r.width / 2) : (e.clientY > r.top + r.height / 2); };
     grip.addEventListener('dragstart', (e)=>{
       src = item;
       item.classList.add('dragging');
@@ -2592,7 +2597,7 @@ document.getElementById('loginSubmitBtn').addEventListener('click', async ()=>{
 const ENTITY_COLLECTIONS = ['units','items','families','memories'];
 // Every top-level piece of "site config" data gets its own small document in the `meta` collection.
 // To give something new its own document in the future, just add its state key to this list.
-const META_KEYS = ['siteTitle','updateLog','tierlist','marks','markCategories','groups','elements','series','rarities','traits','adminEmails','gradientAnimation','backupLock','teams','memoryTraits','linkColors','autoLinkTypes','obtainMethods','odyssey','attackTypes','enemyMechanics','enemyMechanicCategories','modifiers','lootCards','stages','upgrades','itemCategories'];
+const META_KEYS = ['siteTitle','updateLog','tierlist','marks','markCategories','groups','elements','series','rarities','traits','adminEmails','gradientAnimation','backupLock','teams','memoryTraits','linkColors','skinOrder','autoLinkTypes','obtainMethods','odyssey','attackTypes','enemyMechanics','enemyMechanicCategories','modifiers','lootCards','stages','upgrades','itemCategories'];
 
 async function fetchEntityCollection(name){
   const snap = await db.collection(name).get();
@@ -7287,6 +7292,14 @@ function renderSkinGalleryPage(){
   // every skin that was created inside a unit, newest unit order kept
   const all = [];
   state.units.forEach(u=>(u.skins || []).forEach(s=>all.push({s, u})));
+  // saved drag order first (skins not in the list yet keep their natural order after it)
+  const orderPos = new Map((state.skinOrder || []).map((id, i)=>[id, i]));
+  all.forEach((x, i)=>{ x.n = i; });
+  all.sort((a, b)=>{
+    const pa = orderPos.has(a.s.id) ? orderPos.get(a.s.id) : Infinity;
+    const pb = orderPos.has(b.s.id) ? orderPos.get(b.s.id) : Infinity;
+    return pa === pb ? a.n - b.n : pa - pb;
+  });
   const rarityOf = (s)=> state.rarities.find(r=>r.id === s.rarity) || null;
   const cardHtml = ({s, u})=>{
     const media = (Array.isArray(s.media) ? s.media.filter(Boolean)[0] : '') || s.image || '';
@@ -7297,7 +7310,7 @@ function renderSkinGalleryPage(){
           : `<div class="skin-gallery-bg" style="background-image:url('${escapeHtml(String(media))}');"></div><img class="skin-gallery-media" src="${escapeHtml(String(media))}" loading="lazy">`)
       : `<div class="skin-gallery-empty">暂无图片</div>`}</div>`;
     const search = ((s.name||'') + ' ' + (u.name||'') + ' ' + (u.englishName||'') + ' ' + (seriesObj ? seriesObj.name : '')).toLowerCase();
-    return `<a href="${viewToHash({type:'unit', id:u.id})}" class="skin-gallery-card" data-view="unit" data-id="${escapeHtml(u.id)}" data-search="${escapeHtml(search)}" title="${escapeHtml(s.name)} · ${escapeHtml(u.name)}">
+    return `<a href="${viewToHash({type:'unit', id:u.id})}" class="skin-gallery-card" data-skin-id="${escapeHtml(s.id)}"${isAdmin ? ' draggable="true"' : ''} data-view="unit" data-id="${escapeHtml(u.id)}" data-search="${escapeHtml(search)}" title="${escapeHtml(s.name)} · ${escapeHtml(u.name)}">
       ${mediaHtml}
       ${s.rarity ? `<span class="skin-gallery-tag">${rarityBadge(s.rarity)}</span>` : ''}
       <div class="skin-gallery-body">
@@ -7340,7 +7353,7 @@ function renderSkinGalleryPage(){
       <h1 class="page-title" style="margin:0;">皮肤</h1>
       <div class="toolbar-actions">${backButtonHtml()}</div>
     </div>
-    <div class="hint" style="margin:-6px 0 14px;">这里自动汇总了所有单位里的皮肤，按稀有度分组。想新增或修改皮肤，请到对应单位的页面里编辑。</div>
+    <div class="hint" style="margin:-6px 0 14px;">这里自动汇总了所有单位里的皮肤，按稀有度分组。想新增或修改皮肤，请到对应单位的页面里编辑。${isAdmin ? '管理员可以按住皮肤卡片，在同一个稀有度里左右拖动调整顺序。' : ''}</div>
     ${all.length ? `<div class="gallery-search"><input class="edit-input" id="skinSearchInput" placeholder="搜索皮肤名称、单位名称、系列..."></div>` : ''}
     ${statsHtml}
     <div id="skinGalleryBody">${body}</div>
@@ -7372,6 +7385,22 @@ function renderSkinGalleryPage(){
       if(section.scrollIntoView) section.scrollIntoView({block:'start', behavior:'smooth'});
     });
   });
+  if(isAdmin){
+    container.querySelectorAll('.skin-grid').forEach(grid=>{
+      enableDragReorder(grid, '.skin-gallery-card', '', async (from, to)=>{
+        // new order of this rarity group, then rebuild the saved order group by group
+        const ids = [...grid.querySelectorAll('.skin-gallery-card')].map(c=>c.dataset.skinId);
+        const [moved] = ids.splice(from, 1);
+        ids.splice(to, 0, moved);
+        const byGroup = groups.map(g=>g.items.map(x=>x.s.id));
+        const gi = [...container.querySelectorAll('.skin-grid')].indexOf(grid);
+        if(gi >= 0) byGroup[gi] = ids;
+        state.skinOrder = byGroup.flat();
+        await saveData(true);
+        renderSkinGalleryPage();
+      }, 'x');
+    });
+  }
   const search = document.getElementById('skinSearchInput');
   if(search) search.addEventListener('input', ()=>{
     const q = search.value.trim().toLowerCase();
