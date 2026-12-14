@@ -126,6 +126,13 @@ a.floor-card{text-decoration:none;color:inherit;transition:border-color .15s, tr
 .ref-pick-btn{display:flex;align-items:center;gap:8px;flex:2;min-width:200px;text-align:left;justify-content:flex-start;}
 .ref-pick-ico{width:28px;height:28px;border-radius:6px;object-fit:cover;flex-shrink:0;background:var(--card-hover);}
 .ref-type-tag{font-size:11px;color:var(--text-faint);border:1px solid var(--border);border-radius:6px;padding:0 5px;flex-shrink:0;}
+.skin-gallery-card{display:block;position:relative;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;transition:border-color .15s, transform .15s;cursor:pointer;}
+.skin-gallery-card:hover{border-color:var(--gold-dim);transform:translateY(-2px);}
+.skin-gallery-media{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:50% 15%;display:block;background:var(--card-hover);}
+.skin-gallery-tag{position:absolute;top:6px;right:6px;}
+.skin-gallery-body{padding:8px 10px 10px;display:flex;flex-direction:column;gap:4px;}
+.skin-gallery-name{font-weight:700;font-size:13px;word-break:break-all;}
+.skin-gallery-unit{font-size:12px;color:var(--text-dim);}
 .team-list{display:flex;flex-direction:column;gap:22px;}
 .team-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;}
 .team-head{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap;}
@@ -861,7 +868,7 @@ function viewToHash(view){
   if(!view || !view.type || view.type==='home') return '#/';
   return view.id ? `#/${view.type}/${view.id}` : `#/${view.type}`;
 }
-const VALID_HASH_TYPES = ['home','tierlist','settings','statusEffects','odyssey','attackTypes','traits','enemyMechanics','modifiers','lootCards','stage','stageLevel','upgrade','upgradeLevel','unit','item','family','memory','teams','memoryTraits','unitGallery','itemGallery','familyGallery','memoryGallery','groupGallery'];
+const VALID_HASH_TYPES = ['home','tierlist','settings','statusEffects','odyssey','attackTypes','traits','enemyMechanics','modifiers','lootCards','stage','stageLevel','upgrade','upgradeLevel','unit','item','family','memory','teams','memoryTraits','skinGallery','unitGallery','itemGallery','familyGallery','memoryGallery','groupGallery'];
 function hashToView(){
   const raw = (location.hash || '').replace(/^#\/?/, '');
   if(!raw) return {type:'home'};
@@ -3228,6 +3235,7 @@ function renderSidebar(){
     <a href="#/tierlist" class="top-link ${currentView.type==='tierlist'?'active':''}" data-view="tierlist"><span class="nav-icon">📊</span>分级榜</a>
     <a href="#/odyssey" class="top-link ${currentView.type==='odyssey'?'active':''}" data-view="odyssey"><span class="nav-icon">🗺️</span>Odyssey 冒险模式</a>
     <a href="#/teams" class="top-link ${currentView.type==='teams'?'active':''}" data-view="teams"><span class="nav-icon">👥</span>队伍</a>
+    <a href="#/skinGallery" class="top-link ${currentView.type==='skinGallery'?'active':''}" data-view="skinGallery"><span class="nav-icon">🎭</span>皮肤</a>
   </div>
 
   <div class="nav-section">
@@ -7231,6 +7239,7 @@ function renderMain(){
   if(currentView.type==='home') renderHome();
   else if(currentView.type==='tierlist') renderTierlist();
   else if(currentView.type==='teams') renderTeamsPage();
+  else if(currentView.type==='skinGallery') renderSkinGalleryPage();
   else if(currentView.type==='memoryTraits') renderMemoryTraitsPage();
   else if(currentView.type==='statusEffects') renderStatusEffects();
   else if(currentView.type==='odyssey') renderOdyssey();
@@ -7263,6 +7272,114 @@ function galleryConfig(type){
     memory:{collection:'memories', label:'记忆', viewType:'memory', addBtnId:'addMemoryBtn'}
   };
   return map[type];
+}
+
+function renderSkinGalleryPage(){
+  const container = document.getElementById('mainInner');
+  // every skin that was created inside a unit, newest unit order kept
+  const all = [];
+  state.units.forEach(u=>(u.skins || []).forEach(s=>all.push({s, u})));
+  const rarityOf = (s)=> state.rarities.find(r=>r.id === s.rarity) || null;
+  const cardHtml = ({s, u})=>{
+    const media = (Array.isArray(s.media) ? s.media.filter(Boolean)[0] : '') || s.image || '';
+    const seriesObj = s.series ? state.series.find(sr=>sr.id === s.series) : null;
+    const mediaHtml = media
+      ? (isVideoUrl(media) ? `<video class="skin-gallery-media" src="${escapeHtml(String(media))}" autoplay loop muted playsinline></video>` : `<img class="skin-gallery-media" src="${escapeHtml(String(media))}" loading="lazy">`)
+      : `<div class="skin-gallery-media image-placeholder" style="display:flex;align-items:center;justify-content:center;">无图片</div>`;
+    const search = ((s.name||'') + ' ' + (u.name||'') + ' ' + (u.englishName||'') + ' ' + (seriesObj ? seriesObj.name : '')).toLowerCase();
+    return `<a href="${viewToHash({type:'unit', id:u.id})}" class="skin-gallery-card" data-view="unit" data-id="${escapeHtml(u.id)}" data-search="${escapeHtml(search)}" title="${escapeHtml(s.name)} · ${escapeHtml(u.name)}">
+      ${mediaHtml}
+      ${s.rarity ? `<span class="skin-gallery-tag">${rarityBadge(s.rarity)}</span>` : ''}
+      <div class="skin-gallery-body">
+        <div class="skin-gallery-name">${escapeHtml(s.name)}</div>
+        <div class="skin-gallery-unit">${escapeHtml(u.name)}</div>
+        ${seriesObj ? `<div><span class="skin-card-series-tag" style="${dimChipStyle(seriesObj.color)}">${escapeHtml(seriesObj.name)}</span></div>` : ''}
+      </div>
+    </a>`;
+  };
+
+  let body = '';
+  const groups = [];
+  if(!all.length){
+    body = `<div class="empty-hint" style="padding-left:0;">还没有皮肤。到单位的编辑页面里新增皮肤后，会自动汇总到这里。</div>`;
+  } else {
+    state.rarities.forEach(r=>{ const items = all.filter(x=>x.s.rarity === r.id); if(items.length) groups.push({rarity:r, items}); });
+    const unranked = all.filter(x=>!x.s.rarity || !state.rarities.some(r=>r.id === x.s.rarity));
+    if(unranked.length) groups.push({rarity:null, items:unranked});
+    body = groups.map(g=>{
+      const key = 'skins-rarity-' + (g.rarity ? g.rarity.id : 'unranked');
+      const peek = g.items.slice(0, 6).map(x=>{ const m = (Array.isArray(x.s.media) ? x.s.media.filter(Boolean)[0] : '') || x.s.image || ''; return (m && !isVideoUrl(m)) ? `<img src="${escapeHtml(String(m))}">` : ''; }).join('');
+      return `<details class="rarity-section" data-rarity-key="${key}"${openRaritySections.has(key) ? ' open' : ''}>
+        <summary class="rarity-section-head">${g.rarity ? rarityBadge(g.rarity.id) : '<span class="badge badge-common" style="background:var(--card);color:var(--text-faint);">未分级</span>'}${peek ? `<span class="rarity-section-peek">${peek}</span>` : ''}<span class="rarity-section-count">${g.items.length}</span><span class="rarity-section-arrow">▸</span></summary>
+        <div class="gallery-grid">${g.items.map(cardHtml).join('')}</div>
+      </details>`;
+    }).join('');
+  }
+
+  const statsHtml = groups.length ? `<div class="gallery-stats-bar">
+      <span class="gallery-stats-total">共 ${all.length} 个皮肤</span>
+      <div class="gallery-stats-chips">${groups.map(g=>{
+        const key = 'skins-rarity-' + (g.rarity ? g.rarity.id : 'unranked');
+        const style = g.rarity ? dimChipStyle(g.rarity.color) : 'background:var(--card);color:var(--text-faint);';
+        return `<button type="button" class="gallery-stats-chip" style="${style}" data-jump="${key}">${g.rarity ? escapeHtml(g.rarity.name) : '未分级'} <b>${g.items.length}</b></button>`;
+      }).join('')}</div>
+    </div>` : '';
+
+  container.innerHTML = `
+    <div class="page-toolbar">
+      <h1 class="page-title" style="margin:0;">皮肤</h1>
+      <div class="toolbar-actions">${backButtonHtml()}</div>
+    </div>
+    <div class="hint" style="margin:-6px 0 14px;">这里自动汇总了所有单位里的皮肤，按稀有度分组。想新增或修改皮肤，请到对应单位的页面里编辑。</div>
+    ${all.length ? `<div class="gallery-search"><input class="edit-input" id="skinSearchInput" placeholder="搜索皮肤名称、单位名称、系列..."></div>` : ''}
+    ${statsHtml}
+    <div id="skinGalleryBody">${body}</div>
+    <div class="empty-hint" id="skinNoResult" style="display:none;padding-left:0;">没有匹配的皮肤</div>
+  `;
+  wireBackButton(container);
+
+  container.querySelectorAll('a.skin-gallery-card').forEach(a=>{
+    a.addEventListener('click', (e)=>{
+      if(!isPlainLeftClick(e)) return;
+      e.preventDefault();
+      goToView({type:'unit', id:a.dataset.id});
+      editMode = false;
+      render();
+    });
+  });
+  container.querySelectorAll('details.rarity-section[data-rarity-key]').forEach(d=>{
+    d.addEventListener('toggle', ()=>{
+      if(isSilentToggle(d)) return;
+      if(d.open) openRaritySections.add(d.dataset.rarityKey); else openRaritySections.delete(d.dataset.rarityKey);
+    });
+  });
+  container.querySelectorAll('.gallery-stats-chip[data-jump]').forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      const section = container.querySelector(`details.rarity-section[data-rarity-key="${chip.dataset.jump}"]`);
+      if(!section) return;
+      openRaritySections.add(chip.dataset.jump);
+      section.open = true;
+      if(section.scrollIntoView) section.scrollIntoView({block:'start', behavior:'smooth'});
+    });
+  });
+  const search = document.getElementById('skinSearchInput');
+  if(search) search.addEventListener('input', ()=>{
+    const q = search.value.trim().toLowerCase();
+    let shown = 0;
+    container.querySelectorAll('details.rarity-section').forEach(sec=>{
+      let any = 0;
+      sec.querySelectorAll('.skin-gallery-card').forEach(c=>{
+        const ok = !q || (c.dataset.search || '').includes(q);
+        c.style.display = ok ? '' : 'none';
+        if(ok) any++;
+      });
+      sec.style.display = any ? '' : 'none';
+      setDetailsOpenSilently(sec, !!(q ? any : openRaritySections.has(sec.dataset.rarityKey)));
+      shown += any;
+    });
+    const none = document.getElementById('skinNoResult');
+    if(none) none.style.display = (q && !shown) ? '' : 'none';
+  });
 }
 
 function renderGallery(type){
