@@ -452,6 +452,10 @@ a.team-name:hover{color:var(--gold);}
   .group-caret{width:0;height:0;border-left:7px solid var(--text-faint);border-top:5px solid transparent;border-bottom:5px solid transparent;transition:transform .15s;flex-shrink:0;}
   .group-block[open] > .group-head .group-caret{transform:rotate(90deg);}
   .group-units{margin-top:14px;}
+.group-rarity-block{margin-bottom:16px;}
+.group-rarity-block:last-child{margin-bottom:0;}
+.group-rarity-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+.group-rarity-count{font-size:12px;color:var(--text-faint);}
   .group-via-every{position:absolute;right:-4px;bottom:-4px;font-size:10px;font-weight:700;padding:1px 5px;border-radius:10px;line-height:1.4;color:var(--gold);background:var(--card-hover);border:1px dashed var(--gold-dim);}
   .group-scope-row{display:flex;align-items:center;gap:8px;margin:-4px 0 16px 4px;font-size:12px;color:var(--text-faint);flex-wrap:wrap;}
   .group-scope-row .edit-select{width:auto;padding:5px 8px;font-size:12px;}
@@ -4113,7 +4117,7 @@ function renderGroupGallery(){
 
   const blocksHtml = groupsWithUnits.map(({g, units})=>{
     const icon = g.image ? `<img src="${escapeHtml(String(g.image))}">` : '';
-    const cards = units.map(u=>{
+    const cardOf = (u)=>{
       const viaEvery = !(u.groups||[]).includes(g.id);   // shown here only because it is marked with the "Every Group"
       return `<div class="tier-card-wrap" data-search="${escapeHtml(((u.name||'')+' '+(u.englishName||'')).toLowerCase())}">
         <a href="${viewToHash({type:'unit', id:u.id})}" class="tier-card">
@@ -4121,14 +4125,23 @@ function renderGroupGallery(){
           <div class="tier-card-name">${escapeHtml(u.name)}</div>
         </a>
       </div>`;
-    }).join('');
+    };
+    // inside each group, list the units rarity by rarity (same order as the 稀有度 list in 设置); units without a rarity go last
+    const rarityBlocks = [];
+    state.rarities.forEach(r=>{ const us = units.filter(u=>u.rarity === r.id); if(us.length) rarityBlocks.push({r, us}); });
+    const unrankedUnits = units.filter(u=>!u.rarity || !state.rarities.some(r=>r.id === u.rarity));
+    if(unrankedUnits.length) rarityBlocks.push({r:null, us:unrankedUnits});
+    const cards = (state.rarities.length || !rarityBlocks.length) ? rarityBlocks.map(({r, us})=>`<div class="group-rarity-block">
+        <div class="group-rarity-head">${r ? rarityBadge(r.id) : '<span class="badge badge-common" style="background:var(--card);color:var(--text-faint);">未分级</span>'}<span class="group-rarity-count">${us.length}</span></div>
+        <div class="tier-units">${us.map(cardOf).join('')}</div>
+      </div>`).join('') : `<div class="tier-units">${units.map(cardOf).join('')}</div>`;
     return `<details class="group-block${units.length?'':' is-empty'}${g.id===focusId?' group-focus':''}" id="group-${g.id}" data-group-id="${g.id}" data-group-name="${escapeHtml((g.name||'').toLowerCase())}"${openGroupSections.has(g.id)?' open':''}>
       <summary class="group-head">
         <span class="group-caret"></span>
         <span class="mark-chip" style="${coloredChipStyle(g.color)}">${icon}${escapeHtml(g.name)}</span>
         <span class="group-count">${units.length} 个单位${isEveryGroup(g) ? ' · 标了这个分组的单位会出现在每一个分组里' : ''}</span>
       </summary>
-      <div class="tier-units group-units">${cards || '<span class="tier-empty">还没有单位标记这个分组（在单位编辑页的「分组」里选择）</span>'}</div>
+      <div class="group-units">${cards || '<span class="tier-empty">还没有单位标记这个分组（在单位编辑页的「分组」里选择）</span>'}</div>
     </details>`;
   }).join('');
 
@@ -4181,6 +4194,9 @@ function renderGroupGallery(){
         const show = nameMatch || (card.dataset.search||'').includes(q);
         card.style.display = show ? '' : 'none';
         if(show) anyUnit = true;
+      });
+      block.querySelectorAll('.group-rarity-block').forEach(rb=>{
+        rb.style.display = [...rb.querySelectorAll('.tier-card-wrap')].some(c=>c.style.display !== 'none') ? '' : 'none';
       });
       const visible = nameMatch || anyUnit;
       block.style.display = visible ? '' : 'none';
