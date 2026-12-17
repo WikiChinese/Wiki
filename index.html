@@ -129,6 +129,21 @@ a.floor-card{text-decoration:none;color:inherit;transition:border-color .15s, tr
 .ref-pick-btn{display:flex;align-items:center;gap:8px;flex:2;min-width:200px;text-align:left;justify-content:flex-start;}
 .ref-pick-ico{width:28px;height:28px;border-radius:6px;object-fit:cover;flex-shrink:0;background:var(--card-hover);}
 .ref-type-tag{font-size:11px;color:var(--text-faint);border:1px solid var(--border);border-radius:6px;padding:0 5px;flex-shrink:0;}
+.skin-detail{display:flex;flex-direction:column;align-items:center;gap:22px;}
+.skin-detail-media-col{width:min(320px,100%);}
+.skin-detail-info{width:100%;max-width:760px;}
+.skin-detail-info>h1{text-align:center;}
+.skin-detail-info .skin-detail-meta{justify-content:center;}
+.skin-detail-main{border:1px solid var(--border);border-radius:14px;}
+.skin-detail-thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;justify-content:center;}
+.skin-detail-thumb{width:64px;height:64px;border-radius:8px;border:2px solid var(--border);overflow:hidden;cursor:pointer;background:#0f1118;padding:0;}
+.skin-detail-thumb.active{border-color:var(--gold);}
+.skin-detail-thumb img,.skin-detail-thumb video{width:100%;height:100%;object-fit:cover;display:block;}
+.skin-detail-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 18px;}
+.skin-detail-unit{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--text);background:var(--card);border:1px solid var(--border);border-radius:20px;padding:3px 12px 3px 6px;font-size:13px;}
+.skin-detail-unit:hover{border-color:var(--gold-dim);color:var(--gold);}
+.skin-detail-unit img{width:22px;height:22px;border-radius:50%;object-fit:cover;}
+.skin-detail-others{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-top:8px;}
 .skin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-bottom:8px;}
 .skin-gallery-card{display:flex;flex-direction:column;position:relative;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden;transition:border-color .15s, transform .15s, box-shadow .15s;cursor:pointer;}
 .skin-gallery-card:hover{border-color:var(--gold-dim);transform:translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,.35);}
@@ -883,7 +898,7 @@ function viewToHash(view){
   if(!view || !view.type || view.type==='home') return '#/';
   return view.id ? `#/${view.type}/${view.id}` : `#/${view.type}`;
 }
-const VALID_HASH_TYPES = ['home','tierlist','settings','statusEffects','odyssey','attackTypes','traits','enemyMechanics','modifiers','lootCards','stage','stageLevel','upgrade','upgradeLevel','unit','item','family','memory','teams','memoryTraits','skinGallery','unitGallery','itemGallery','familyGallery','memoryGallery','groupGallery'];
+const VALID_HASH_TYPES = ['home','tierlist','settings','statusEffects','odyssey','attackTypes','traits','enemyMechanics','modifiers','lootCards','stage','stageLevel','upgrade','upgradeLevel','unit','item','family','memory','teams','memoryTraits','skinGallery','skin','unitGallery','itemGallery','familyGallery','memoryGallery','groupGallery'];
 function hashToView(){
   const raw = (location.hash || '').replace(/^#\/?/, '');
   if(!raw) return {type:'home'};
@@ -3252,7 +3267,7 @@ function renderSidebar(){
     <a href="#/tierlist" class="top-link ${currentView.type==='tierlist'?'active':''}" data-view="tierlist"><span class="nav-icon">📊</span>分级榜</a>
     <a href="#/odyssey" class="top-link ${currentView.type==='odyssey'?'active':''}" data-view="odyssey"><span class="nav-icon">🗺️</span>Odyssey 冒险模式</a>
     <a href="#/teams" class="top-link ${currentView.type==='teams'?'active':''}" data-view="teams"><span class="nav-icon">👥</span>队伍</a>
-    <a href="#/skinGallery" class="top-link ${currentView.type==='skinGallery'?'active':''}" data-view="skinGallery"><span class="nav-icon">🎭</span>皮肤</a>
+    <a href="#/skinGallery" class="top-link ${(currentView.type==='skinGallery' || currentView.type==='skin')?'active':''}" data-view="skinGallery"><span class="nav-icon">🎭</span>皮肤</a>
   </div>
 
   <div class="nav-section">
@@ -6746,7 +6761,7 @@ function renderUnit(){
         ${s.rarity ? `<span class="skin-card-rarity-tag">${rarityBadge(s.rarity)}</span>` : ''}
       </div>
       <div class="skin-card-body">
-        <div class="skin-card-name">${escapeHtml(s.name)}</div>
+        <div class="skin-card-name"><a href="${viewToHash({type:'skin', id:unit.id + '__' + s.id})}" data-view="skin" data-id="${escapeHtml(unit.id + '__' + s.id)}" style="color:inherit;text-decoration:none;">${escapeHtml(s.name)}</a></div>
         ${seriesObj ? `<div class="skin-card-tags"><span class="skin-card-series-tag" style="${dimChipStyle(seriesObj.color)}">${escapeHtml(seriesObj.name)}</span></div>` : ''}
         ${extraMediaHtml}
         ${s.obtainWay ? `<div class="skin-card-obtain">${autoLinkUnitNames(escapeHtml(s.obtainWay), [unit.id])}</div>` : ''}
@@ -7269,6 +7284,7 @@ function renderMain(){
   else if(currentView.type==='tierlist') renderTierlist();
   else if(currentView.type==='teams') renderTeamsPage();
   else if(currentView.type==='skinGallery') renderSkinGalleryPage();
+  else if(currentView.type==='skin') renderSkinPage();
   else if(currentView.type==='memoryTraits') renderMemoryTraitsPage();
   else if(currentView.type==='statusEffects') renderStatusEffects();
   else if(currentView.type==='odyssey') renderOdyssey();
@@ -7303,6 +7319,85 @@ function galleryConfig(type){
   return map[type];
 }
 
+function renderSkinPage(){
+  const container = document.getElementById('mainInner');
+  const [unitId, skinId] = String(currentView.id || '').split('__');
+  const unit = state.units.find(u=>u.id === unitId);
+  const skin = unit ? (unit.skins || []).find(s=>s.id === skinId) : null;
+  if(!unit || !skin){ container.innerHTML = `<div class="empty-state"><h2>未找到这个皮肤</h2><p>它可能已经被删除了。</p></div>`; return; }
+
+  const mediaList = (Array.isArray(skin.media) ? skin.media.filter(Boolean) : (skin.image ? [skin.image] : []));
+  const seriesObj = skin.series ? state.series.find(sr=>sr.id === skin.series) : null;
+  const isLink = /^https?:\/\//i.test((skin.referenceUrl || '').trim());
+  const mediaInner = (url)=> url
+    ? (isVideoUrl(url)
+        ? `<video class="skin-gallery-media zoomable" src="${escapeHtml(String(url))}" autoplay loop muted playsinline controls></video>`
+        : `<div class="skin-gallery-bg" style="background-image:url('${escapeHtml(String(url))}');"></div><img class="skin-gallery-media zoomable" src="${escapeHtml(String(url))}">`)
+    : `<div class="skin-gallery-empty">暂无图片</div>`;
+  const thumbsHtml = mediaList.length > 1 ? `<div class="skin-detail-thumbs">${mediaList.map((url, i)=>`<button type="button" class="skin-detail-thumb${i === 0 ? ' active' : ''}" data-media-index="${i}">${isVideoUrl(url) ? `<video src="${escapeHtml(String(url))}" muted></video>` : `<img src="${escapeHtml(String(url))}">`}</button>`).join('')}</div>` : '';
+  const others = (unit.skins || []).filter(s=>s.id !== skin.id);
+  const othersHtml = others.length ? `<div class="section-label">${escapeHtml(unit.name)} 的其他皮肤</div><div class="skin-detail-others">${others.map(s=>{
+    const m = (Array.isArray(s.media) ? s.media.filter(Boolean)[0] : '') || s.image || '';
+    return `<a href="${viewToHash({type:'skin', id:unit.id + '__' + s.id})}" class="skin-gallery-card" data-view="skin" data-id="${escapeHtml(unit.id + '__' + s.id)}">
+      <div class="skin-gallery-media-wrap">${m && !isVideoUrl(m) ? `<div class="skin-gallery-bg" style="background-image:url('${escapeHtml(String(m))}');"></div><img class="skin-gallery-media" src="${escapeHtml(String(m))}" loading="lazy">` : `<div class="skin-gallery-empty">${m ? '视频' : '暂无图片'}</div>`}</div>
+      <div class="skin-gallery-body"><div class="skin-gallery-name">${escapeHtml(s.name)}</div></div>
+    </a>`;
+  }).join('')}</div>` : '';
+
+  container.innerHTML = `
+    <div class="page-toolbar">
+      <div class="crumb"><a href="${viewToHash({type:'skinGallery'})}" data-view="skinGallery" style="color:inherit;text-decoration:none;">皮肤</a></div>
+      <div class="toolbar-actions">${backButtonHtml()}${isAdmin ? '<button class="btn" id="editSkinBtn" title="皮肤在所属单位的编辑页里修改">编辑（到单位页面）</button>' : ''}</div>
+    </div>
+    <div class="skin-detail">
+      <div class="skin-detail-media-col">
+        <div class="skin-gallery-media-wrap skin-detail-main" id="skinDetailMain">${mediaInner(mediaList[0])}</div>
+        ${thumbsHtml}
+      </div>
+      <div class="skin-detail-info">
+        <h1 class="page-title" style="margin:0;">${escapeHtml(skin.name)}</h1>
+        <div class="skin-detail-meta">
+          ${skin.rarity ? rarityBadge(skin.rarity) : ''}
+          ${seriesObj ? `<span class="skin-card-series-tag" style="${dimChipStyle(seriesObj.color)}">${escapeHtml(seriesObj.name)}</span>` : ''}
+          <a href="${viewToHash({type:'unit', id:unit.id})}" class="skin-detail-unit" data-view="unit" data-id="${escapeHtml(unit.id)}">${unit.image ? chipIconHtml(unit) : ''}<span>${escapeHtml(unit.name)}</span></a>
+        </div>
+        ${skin.description ? `<div class="section-label">说明</div><div class="content-body">${renderPassiveDescHtml(skin.description, [])}</div>` : ''}
+        ${skin.obtainWay ? `<div class="section-label">获取方式</div><div class="content-body"><p>${autoLinkUnitNames(escapeHtml(skin.obtainWay), [])}</p></div>` : ''}
+        ${skin.referenceUrl ? `<div class="section-label">参考来源</div><div class="content-body">${isLink ? `<a href="${escapeHtml(skin.referenceUrl)}" target="_blank" rel="noopener noreferrer">🔗 ${escapeHtml(skin.referenceUrl)}</a>` : `<span>🔗 ${escapeHtml(skin.referenceUrl)}</span>`}</div>` : ''}
+        ${(!skin.description && !skin.obtainWay && !skin.referenceUrl) ? '<p style="color:var(--text-faint);">还没有填写说明。</p>' : ''}
+      </div>
+    </div>
+    ${othersHtml}
+  `;
+  wireBackButton(container);
+
+  // clicking a thumbnail swaps the big picture
+  const mainBox = document.getElementById('skinDetailMain');
+  container.querySelectorAll('.skin-detail-thumb').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      container.querySelectorAll('.skin-detail-thumb').forEach(b=>b.classList.toggle('active', b === btn));
+      mainBox.innerHTML = mediaInner(mediaList[+btn.dataset.mediaIndex]);
+    });
+  });
+  const goTo = (e, view)=>{
+    if(!isPlainLeftClick(e)) return;
+    e.preventDefault();
+    goToView(view);
+    editMode = false;
+    render();
+  };
+  container.querySelectorAll('a[data-view="skin"]').forEach(a=>a.addEventListener('click', (e)=>goTo(e, {type:'skin', id:a.dataset.id})));
+  container.querySelectorAll('a[data-view="unit"]').forEach(a=>a.addEventListener('click', (e)=>goTo(e, {type:'unit', id:a.dataset.id})));
+  container.querySelectorAll('a[data-view="skinGallery"]').forEach(a=>a.addEventListener('click', (e)=>goTo(e, {type:'skinGallery'})));
+  const editBtn = document.getElementById('editSkinBtn');
+  if(editBtn) editBtn.addEventListener('click', ()=>{
+    if(!requireAdmin()) return;
+    goToView({type:'unit', id:unit.id});
+    startUnitEdit(unit);
+    render();
+  });
+}
+
 function renderSkinGalleryPage(){
   const container = document.getElementById('mainInner');
   // every skin that was created inside a unit, newest unit order kept
@@ -7329,7 +7424,7 @@ function renderSkinGalleryPage(){
           : `<div class="skin-gallery-bg" style="background-image:url('${escapeHtml(String(media))}');"></div><img class="skin-gallery-media" src="${escapeHtml(String(media))}" loading="lazy">`)
       : `<div class="skin-gallery-empty">暂无图片</div>`}</div>`;
     const search = ((s.name||'') + ' ' + (u.name||'') + ' ' + (u.englishName||'') + ' ' + (seriesObj ? seriesObj.name : '')).toLowerCase();
-    return `<a href="${viewToHash({type:'unit', id:u.id})}" class="skin-gallery-card" data-skin-id="${escapeHtml(s.id)}"${isAdmin ? ' draggable="true"' : ''} data-view="unit" data-id="${escapeHtml(u.id)}" data-search="${escapeHtml(search)}" title="${escapeHtml(s.name)} · ${escapeHtml(u.name)}">
+    return `<a href="${viewToHash({type:'skin', id:u.id + '__' + s.id})}" class="skin-gallery-card" data-skin-id="${escapeHtml(s.id)}"${isAdmin ? ' draggable="true"' : ''} data-view="skin" data-id="${escapeHtml(u.id + '__' + s.id)}" data-search="${escapeHtml(search)}" title="${escapeHtml(s.name)} · ${escapeHtml(u.name)}">
       ${mediaHtml}
       ${s.rarity ? `<span class="skin-gallery-tag">${rarityBadge(s.rarity)}</span>` : ''}
       <div class="skin-gallery-body">
@@ -7384,7 +7479,7 @@ function renderSkinGalleryPage(){
     a.addEventListener('click', (e)=>{
       if(!isPlainLeftClick(e)) return;
       e.preventDefault();
-      goToView({type:'unit', id:a.dataset.id});
+      goToView({type:'skin', id:a.dataset.id});
       editMode = false;
       render();
     });
