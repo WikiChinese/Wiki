@@ -319,13 +319,12 @@ a.team-name:hover{color:var(--gold);}
   .content-body p{margin:0 0 1em;}
   .content-body ul{padding-left:22px;margin:0 0 1em;}
   .content-body li{margin-bottom:6px;}
-  .content-body ul.md-list{list-style:none;padding-left:4px;}
-  .content-body ul.md-list>li{position:relative;padding-left:20px;}
-  .content-body ul.md-list>li::before{position:absolute;left:4px;top:0;color:var(--gold);}
-  .content-body ul.md-list>li.md-lv1::before{content:'•';}
+  /* level 1 keeps the browser's own bullet exactly as before; levels 2 and 3 get their own symbols */
+  .content-body ul.md-list>li.md-lv2,.content-body ul.md-list>li.md-lv3{list-style:none;position:relative;}
   .content-body ul.md-list>li.md-lv2{margin-left:22px;}
-  .content-body ul.md-list>li.md-lv2::before{content:'◦';}
   .content-body ul.md-list>li.md-lv3{margin-left:44px;}
+  .content-body ul.md-list>li.md-lv2::before,.content-body ul.md-list>li.md-lv3::before{position:absolute;left:-16px;top:0;color:inherit;}
+  .content-body ul.md-list>li.md-lv2::before{content:'◦';}
   .content-body ul.md-list>li.md-lv3::before{content:'▪';font-size:.85em;top:.15em;}
   .content-body strong{color:var(--gold);font-weight:600;}
   .content-body code{background:var(--card);padding:2px 6px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--teal);}
