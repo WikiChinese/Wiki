@@ -319,6 +319,14 @@ a.team-name:hover{color:var(--gold);}
   .content-body p{margin:0 0 1em;}
   .content-body ul{padding-left:22px;margin:0 0 1em;}
   .content-body li{margin-bottom:6px;}
+  .content-body ul.md-list{list-style:none;padding-left:4px;}
+  .content-body ul.md-list>li{position:relative;padding-left:20px;}
+  .content-body ul.md-list>li::before{position:absolute;left:4px;top:0;color:var(--gold);}
+  .content-body ul.md-list>li.md-lv1::before{content:'•';}
+  .content-body ul.md-list>li.md-lv2{margin-left:22px;}
+  .content-body ul.md-list>li.md-lv2::before{content:'◦';}
+  .content-body ul.md-list>li.md-lv3{margin-left:44px;}
+  .content-body ul.md-list>li.md-lv3::before{content:'▪';font-size:.85em;top:.15em;}
   .content-body strong{color:var(--gold);font-weight:600;}
   .content-body code{background:var(--card);padding:2px 6px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--teal);}
   .content-body mark{background:rgba(74,143,209,.28);color:#6fa8e0;padding:1px 3px;border-radius:3px;}
@@ -1861,7 +1869,7 @@ function renderStagePage(){
       <div class="edit-field">
         <span class="edit-label">说明</span>
         <textarea class="edit-textarea tall" data-bind="description" placeholder="介绍这个关卡的整体规则、玩法、注意事项...">${escapeHtml(draftStage.description||'')}</textarea>
-        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表 均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
+        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表（子项写 -- ，再下一级写 --- ）均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
         ${markInsertButtonsHtml('description')}
       </div>
       <div class="edit-field">
@@ -2027,7 +2035,7 @@ function renderStageLevelPage(){
       <div class="edit-field">
         <span class="edit-label">说明</span>
         <textarea class="edit-textarea tall" data-bind="description" placeholder="这一关的怪物、机制、掉落、注意事项...">${escapeHtml(draftStageLevel.description||'')}</textarea>
-        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表 均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
+        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表（子项写 -- ，再下一级写 --- ）均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
         ${markInsertButtonsHtml('description')}
       </div>
       <div class="edit-field">
@@ -2352,7 +2360,7 @@ function renderUpgradePage(){
       <div class="edit-field">
         <span class="edit-label">说明</span>
         <textarea class="edit-textarea tall" data-bind="description" placeholder="介绍这个区域的规则、玩法、注意事项...">${escapeHtml(draftUpgrade.description||'')}</textarea>
-        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表 均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
+        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表（子项写 -- ，再下一级写 --- ）均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
       </div>
     `;
     wireDraftForm(container, draftUpgrade);
@@ -2494,7 +2502,7 @@ function renderUpgradeLevelPage(){
       <div class="edit-field">
         <span class="edit-label">说明</span>
         <textarea class="edit-textarea tall" data-bind="description" placeholder="这个区域项目的介绍、效果、注意事项...">${escapeHtml(draftUpgradeLevel.description||'')}</textarea>
-        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表 均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
+        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表（子项写 -- ，再下一级写 --- ）均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
       </div>
     `;
     wireDraftForm(container, draftUpgradeLevel);
@@ -3196,16 +3204,25 @@ document.addEventListener('click', (e)=>{
 function renderMarkdownLite(text){
   const lines = (text||'').split('\n');
   let html=''; let inList=false;
+  const closeList = ()=>{ if(inList){ html += '</ul>'; inList = false; } };
   for(let line of lines){
-    if(/^###\s+/.test(line)){ if(inList){html+='</ul>';inList=false;} html += `<h3>${inline(line.replace(/^###\s+/,''))}</h3>`; continue; }
-    if(/^##\s+/.test(line)){ if(inList){html+='</ul>';inList=false;} html += `<h2>${inline(line.replace(/^##\s+/,''))}</h2>`; continue; }
-    if(/^#\s+/.test(line)){ if(inList){html+='</ul>';inList=false;} html += `<h1>${inline(line.replace(/^#\s+/,''))}</h1>`; continue; }
-    if(/^-\s+/.test(line)){ if(!inList){html+='<ul>';inList=true;} html += `<li>${inline(line.replace(/^-\s+/,''))}</li>`; continue; }
-    if(inList){ html+='</ul>'; inList=false; }
+    if(/^###\s+/.test(line)){ closeList(); html += `<h3>${inline(line.replace(/^###\s+/,''))}</h3>`; continue; }
+    if(/^##\s+/.test(line)){ closeList(); html += `<h2>${inline(line.replace(/^##\s+/,''))}</h2>`; continue; }
+    if(/^#\s+/.test(line)){ closeList(); html += `<h1>${inline(line.replace(/^#\s+/,''))}</h1>`; continue; }
+    // list items: "- text" = level 1 (•), "-- text" or an indented "- text" = level 2 (◦), "--- text" or indented "-- text" = level 3 (▪)
+    const lm = line.match(/^([ \t]*)(-{1,3})[ \t]+(.*)$/);
+    if(lm){
+      const indent = lm[1].replace(/\t/g, '  ').length;
+      const level = Math.min(3, 1 + Math.floor(indent / 2) + (lm[2].length - 1));
+      if(!inList){ html += '<ul class="md-list">'; inList = true; }
+      html += `<li class="md-lv${level}">${inline(lm[3])}</li>`;
+      continue;
+    }
+    closeList();
     if(line.trim()===''){ html += '<br>'; continue; }
     html += `<p>${inline(line)}</p>`;
   }
-  if(inList) html+='</ul>';
+  closeList();
   return html;
 }
 function inline(s){
@@ -4718,7 +4735,7 @@ function renderOdyssey(){
       <div class="edit-field">
         <span class="edit-label">玩法介绍</span>
         <textarea class="edit-textarea tall" data-bind="intro" placeholder="介绍这个玩法模式的规则、目标和流程...">${escapeHtml(draftOdyssey.intro||'')}</textarea>
-        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表 均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
+        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表（子项写 -- ，再下一级写 --- ）均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
       </div>
 
       <div class="edit-field">
@@ -5232,7 +5249,7 @@ function renderTierlist(){
       <div class="edit-field">
         <span class="edit-label">说明（可选，显示在分级榜下面）</span>
         <textarea class="edit-textarea tall" id="tierContent" placeholder="写评分标准、备注...">${escapeHtml(d.content||'')}</textarea>
-        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表 均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
+        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表（子项写 -- ，再下一级写 --- ）均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
       </div>
     `;
 
@@ -5563,7 +5580,7 @@ function passiveCardHtml(passive, i, pathPrefix, includeScope){
     </div>
     ${scopeHtml}
     <textarea class="edit-textarea" data-bind="${pathPrefix}.${i}.description" placeholder="被动效果...">${escapeHtml(passive.description||'')}</textarea>
-    <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表 均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
+    <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表（子项写 -- ，再下一级写 --- ）均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
     ${markInsertButtonsHtml(`${pathPrefix}.${i}.description`)}
   </div>`;
 }
@@ -5681,7 +5698,7 @@ function skillCardHtml(skill, i){
           </div>
         </div>
         <textarea class="edit-textarea" data-bind="skills.${i}.description" placeholder="技能描述...">${escapeHtml(skill.description||'')}</textarea>
-        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表 均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
+        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表（子项写 -- ，再下一级写 --- ）均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
         ${markInsertButtonsHtml(`skills.${i}.description`)}
       </div>
     </div>
@@ -7124,12 +7141,12 @@ function renderItem(){
       <div class="edit-field">
         <span class="edit-label">描述</span>
         <textarea class="edit-textarea" data-bind="description" placeholder="物品描述...">${escapeHtml(draftItem.description||'')}</textarea>
-        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表 均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
+        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表（子项写 -- ，再下一级写 --- ）均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
       </div>
       <div class="edit-field">
         <span class="edit-label">任务线（可选，获得这个物品后需要完成的任务步骤）</span>
         <textarea class="edit-textarea" data-bind="questline" placeholder="例如：&#10;1. 前往XX地图击败XX敌人&#10;2. 收集X个XX材料&#10;3. 找NPC提交任务&#10;完成后即可用于单位进化">${escapeHtml(draftItem.questline||'')}</textarea>
-        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表 均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
+        <div class="hint"># 标题、## 小标题、**加粗**、*斜体*、~~删除线~~、==高亮==、\`代码\`、- 列表（子项写 -- ，再下一级写 --- ）均可使用。想让某个名字不要自动变成链接，在名字前面加一个 \\ （例如 \\Ichigo）。</div>
       </div>
       <div class="edit-field">
         <span class="edit-label">完成任务线后，用于进化以下单位（可选，可以选多个）</span>
