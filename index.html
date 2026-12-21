@@ -769,7 +769,7 @@ a.team-name:hover{color:var(--gold);}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>
 
-let state = { siteTitle:'动漫先锋 (Anime Vanguard) Wiki', updateLog:[], units:[], items:[], itemCategories:[], families:[], memories:[], tierlist:{content:''}, teams:[], memoryTraits:[], linkColors:{}, skinOrder:[], autoLinkTypes:{}, marks:[], markCategories:[], groups:[], elements:[], series:[], rarities:[], traits:[], adminEmails:[], obtainMethods:[], odyssey:{intro:'', unitIds:[], characterCards:[], basicCards:[], floors:[]}, attackTypes:[], enemyMechanics:[], enemyMechanicCategories:[], stages:[], upgrades:[] };
+let state = { siteTitle:'动漫先锋 (Anime Vanguard) Wiki', updateLog:[], units:[], items:[], itemCategories:[], families:[], memories:[], tierlist:{content:''}, teams:[], memoryTraits:[], linkColors:{}, skinOrder:[], thumbList:[], autoLinkTypes:{}, marks:[], markCategories:[], groups:[], elements:[], series:[], rarities:[], traits:[], adminEmails:[], obtainMethods:[], odyssey:{intro:'', unitIds:[], characterCards:[], basicCards:[], floors:[]}, attackTypes:[], enemyMechanics:[], enemyMechanicCategories:[], stages:[], upgrades:[] };
 let currentView = {type:'home'};
 let viewHistory = [];
 let traitPreviewOverrides = {};
@@ -1027,15 +1027,52 @@ function wireComments(container){
 function uid(){ return 'p_' + Math.random().toString(36).slice(2,10); }
 function todayStr(){ const d=new Date(); return d.toISOString().slice(0,10); }
 
+// Small preview copies of uploaded images live in images/thumbs/. state.thumbList names the images that have one,
+// so lists only ask for a thumbnail that really exists (older images without one keep using the full picture).
+let thumbSetCache = { ref:null, n:-1, set:new Set() };
+function thumbSrc(url){
+  const m = String(url || '').match(/^images\/([^\/?#]+)$/);
+  if(!m) return url;
+  const list = state.thumbList || [];
+  if(thumbSetCache.ref !== list || thumbSetCache.n !== list.length) thumbSetCache = { ref:list, n:list.length, set:new Set(list) };
+  return thumbSetCache.set.has(m[1]) ? 'images/thumbs/' + m[1].replace(/\.[^.]+$/, '') + '.webp' : url;
+}
+function thumbFullAttr(url){
+  return thumbSrc(url) !== url ? ` data-full="${escapeHtml(String(url))}"` : '';
+}
+function thumbPathFor(name){ return `${githubImageConfig.folder}/thumbs/${String(name).replace(/\.[^.]+$/, '')}.webp`; }
+function registerThumb(name){ if(!state.thumbList.includes(name)) state.thumbList.push(name); }
+
+function makeThumbBlob(file){
+  return new Promise((resolve)=>{
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = ()=>{
+      const maxDim = 480;
+      let w = img.naturalWidth, h = img.naturalHeight;
+      const scale = Math.min(1, maxDim / Math.max(w, h));
+      w = Math.max(1, Math.round(w * scale)); h = Math.max(1, Math.round(h * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      canvas.toBlob((b)=>resolve(b && b.type === 'image/webp' ? b : null), 'image/webp', 0.78);
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); resolve(null); };
+    img.src = url;
+  });
+}
+
 function cardNum(v, d){ const n = Number(v); return Number.isFinite(n) ? n : d; }
 function chipIconHtml(e){
-  const src = escapeHtml(String(e.image));
+  const src = escapeHtml(thumbSrc(String(e.image)));
+  const full = thumbFullAttr(e.image);
   const style = cardFrameImgStyle(e);
-  return style ? `<span class="chip-crop"><img loading="lazy" decoding="async" src="${src}"${style}></span>` : `<img loading="lazy" decoding="async" src="${src}">`;
+  return style ? `<span class="chip-crop"><img loading="lazy" decoding="async" src="${src}"${full}${style}></span>` : `<img loading="lazy" decoding="async" src="${src}"${full}>`;
 }
 function thumbImgHtml(e, cls, extraAttrs){
-  const src = escapeHtml(String(e.image));
-  const extra = extraAttrs || '';
+  const src = escapeHtml(thumbSrc(String(e.image)));
+  const extra = (extraAttrs || '') + thumbFullAttr(e.image);
   const style = cardFrameImgStyle(e);
   if(!style) return `<img${cls ? ` class="${cls}"` : ''} loading="lazy" decoding="async" src="${src}"${extra}>`;
   return `<span class="thumb-crop"><img loading="lazy" decoding="async" src="${src}"${extra}${style}></span>`;
@@ -1047,8 +1084,8 @@ function cardFrameImgStyle(e){
 }
 function galleryCardImgHtml(e, extraAttrs){
   const x = cardNum(e.cardFocusX, 50), y = cardNum(e.cardFocusY, 50), z = cardNum(e.cardZoom, 100);
-  const src = escapeHtml(String(e.image));
-  const extra = extraAttrs || '';
+  const src = escapeHtml(thumbSrc(String(e.image)));
+  const extra = (extraAttrs || '') + thumbFullAttr(e.image);
   if(x === 50 && y === 50 && z === 100) return `<img loading="lazy" decoding="async" class="gallery-card-img" src="${src}"${extra}>`;
   return `<span class="gallery-card-crop"><img loading="lazy" decoding="async" class="gallery-card-img" src="${src}"${extra} style="object-position:${x}% ${y}%;transform:scale(${z/100});transform-origin:${x}% ${y}%;"></span>`;
 }
@@ -1157,6 +1194,7 @@ function defaultData(){
     memoryTraits:[],
     linkColors:{},
     skinOrder:[],
+    thumbList:[],
     autoLinkTypes:{},
     tierlist:{content:'# 分级榜\n\n在这里整理你的单位强度排名。\n\n**S级**\n- 炎焰骑士\n\n**A级**\n\n**B级**'},
     marks:[
@@ -1261,6 +1299,7 @@ function migrateState(){
   if(!Array.isArray(state.teams)) state.teams = [];
   if(!Array.isArray(state.memoryTraits)) state.memoryTraits = [];
   if(!Array.isArray(state.skinOrder)) state.skinOrder = [];
+  if(!Array.isArray(state.thumbList)) state.thumbList = [];
   if(!state.linkColors || typeof state.linkColors !== 'object' || Array.isArray(state.linkColors)) state.linkColors = {};
   if(!state.autoLinkTypes || typeof state.autoLinkTypes !== 'object' || Array.isArray(state.autoLinkTypes)) state.autoLinkTypes = {};
   if(!Array.isArray(state.obtainMethods)) state.obtainMethods = [];
@@ -2217,7 +2256,7 @@ function renderStageLevelPage(){
     }
     return `<a href="${viewToHash({type:it.refType, id:linkedEntity.id})}" class="shop-item-card" data-view="${it.refType}" data-id="${linkedEntity.id}">
       <div class="shop-item-icon-wrap">
-        ${linkedEntity.image ? `<img loading="lazy" decoding="async" class="shop-item-icon" src="${escapeHtml(String(linkedEntity.image))}"${cardFrameImgStyle(linkedEntity)}>` : `<div class="shop-item-icon-placeholder"></div>`}
+        ${linkedEntity.image ? `<img loading="lazy" decoding="async" class="shop-item-icon" src="${escapeHtml(thumbSrc(String(linkedEntity.image)))}"${thumbFullAttr(linkedEntity.image)}${cardFrameImgStyle(linkedEntity)}>` : `<div class="shop-item-icon-placeholder"></div>`}
         <span class="shop-item-type-tag" style="${typeTagStyle}">${escapeHtml(typeTagLabel)}</span>
       </div>
       <div class="shop-item-body">
@@ -2264,7 +2303,7 @@ function renderStageLevelPage(){
     }
     const amt = rewardAmountText(r.amount);
     return `<a href="${viewToHash({type:r.refType, id:e.id})}" class="shop-item-card" data-view="${r.refType}" data-id="${e.id}">
-      <div class="shop-item-icon-wrap">${e.image ? `<img loading="lazy" decoding="async" class="shop-item-icon" src="${escapeHtml(String(e.image))}"${cardFrameImgStyle(e)}>` : `<div class="shop-item-icon-placeholder"></div>`}<span class="shop-item-type-tag" style="${tagStyle}">${escapeHtml(tagLabel)}</span></div>
+      <div class="shop-item-icon-wrap">${e.image ? `<img loading="lazy" decoding="async" class="shop-item-icon" src="${escapeHtml(thumbSrc(String(e.image)))}"${thumbFullAttr(e.image)}${cardFrameImgStyle(e)}>` : `<div class="shop-item-icon-placeholder"></div>`}<span class="shop-item-type-tag" style="${tagStyle}">${escapeHtml(tagLabel)}</span></div>
       <div class="shop-item-body"><div class="shop-item-name">${escapeHtml(e.name)}</div>${amt ? `<div class="shop-item-qty">${formatNumberDisplay(escapeHtml(amt))}</div>` : ''}</div>
     </a>`;
   }).join('')}</div>` : ''}` : '';
@@ -2623,7 +2662,7 @@ document.getElementById('loginSubmitBtn').addEventListener('click', async ()=>{
 const ENTITY_COLLECTIONS = ['units','items','families','memories'];
 // Every top-level piece of "site config" data gets its own small document in the `meta` collection.
 // To give something new its own document in the future, just add its state key to this list.
-const META_KEYS = ['siteTitle','updateLog','tierlist','marks','markCategories','groups','elements','series','rarities','traits','adminEmails','gradientAnimation','backupLock','teams','memoryTraits','linkColors','skinOrder','autoLinkTypes','obtainMethods','odyssey','attackTypes','enemyMechanics','enemyMechanicCategories','modifiers','lootCards','stages','upgrades','itemCategories'];
+const META_KEYS = ['siteTitle','updateLog','tierlist','marks','markCategories','groups','elements','series','rarities','traits','adminEmails','gradientAnimation','backupLock','teams','memoryTraits','linkColors','skinOrder','thumbList','autoLinkTypes','obtainMethods','odyssey','attackTypes','enemyMechanics','enemyMechanicCategories','modifiers','lootCards','stages','upgrades','itemCategories'];
 
 async function fetchEntityCollection(name){
   const snap = await db.collection(name).get();
@@ -3637,6 +3676,16 @@ async function handleImageUpload(inputEl, onDone){
       showToast(`上传失败：${reason || res.status}`, 7000);
       return;
     }
+    // a small copy for the list pages (skipped for videos and animated/vector images)
+    if(!isVideo && ext !== 'gif' && ext !== 'svg'){
+      try{
+        const tb = await makeThumbBlob(blob);
+        if(tb){
+          const tres = await githubPutFile(thumbPathFor(name), await blobToBase64(tb), token, 0);
+          if(tres.ok){ registerThumb(name); await saveData(true); }
+        }
+      }catch(thumbErr){ console.warn('thumbnail not created', thumbErr); }
+    }
     // Stored as a relative path: GitHub Pages serves it from the same site (may take ~1 minute to appear after upload)
     showToast('上传完成（GitHub Pages 约需1分钟更新，图片会自动重试显示）', 5000);
     onDone(path);
@@ -3651,6 +3700,7 @@ document.addEventListener('error', (e)=>{
   const t = e.target;
   if(!t || t.tagName !== 'IMG') return;
   const src = t.getAttribute('src') || '';
+  if(t.dataset && t.dataset.full && src !== t.dataset.full){ t.src = t.dataset.full; return; }
   if(!/^images\//.test(src)) return;
   const n = +(t.dataset.ghRetry || 0);
   if(n >= 15) return;
@@ -4903,7 +4953,7 @@ function teamTraitChipHtml(t){
 
 function teamIcoHtml(e, size){
   if(!e || !e.image) return `<span class="team-ico ${size}"></span>`;
-  return `<span class="team-ico ${size}"><img loading="lazy" decoding="async" src="${escapeHtml(String(e.image))}"${cardFrameImgStyle(e)}></span>`;
+  return `<span class="team-ico ${size}"><img loading="lazy" decoding="async" src="${escapeHtml(thumbSrc(String(e.image)))}"${thumbFullAttr(e.image)}${cardFrameImgStyle(e)}></span>`;
 }
 
 function openTeamPicker(kind, currentId, onPick){
@@ -6880,14 +6930,14 @@ function renderUnit(){
   const evolutionItems = state.items.filter(it=>(Array.isArray(it.evolvesUnitIds) ? it.evolvesUnitIds.includes(unit.id) : it.evolvesUnitId===unit.id));
   const evolutionItemsHtml = evolutionItems.length ? `<div class="shop-item-grid">${evolutionItems.map(it=>`
     <a href="${viewToHash({type:'item', id:it.id})}" class="shop-item-card" data-view="item" data-id="${it.id}">
-      <div class="shop-item-icon-wrap">${it.image ? `<img loading="lazy" decoding="async" class="shop-item-icon" src="${escapeHtml(String(it.image))}">` : `<div class="shop-item-icon-placeholder"></div>`}</div>
+      <div class="shop-item-icon-wrap">${it.image ? `<img loading="lazy" decoding="async" class="shop-item-icon" src="${escapeHtml(thumbSrc(String(it.image)))}"${thumbFullAttr(it.image)}>` : `<div class="shop-item-icon-placeholder"></div>`}</div>
       <div class="shop-item-body"><div class="shop-item-name">${escapeHtml(it.name)}</div>${it.evolveQuantity ? `<div class="shop-item-qty">${formatNumberDisplay(escapeHtml(it.evolveQuantity))}</div>` : ''}${it.questline ? `<div class="shop-item-qty">📜 有任务线</div>` : ''}</div>
     </a>`).join('')}</div>` : '';
   const relatedUnitsHtml = (unit.relatedUnits&&unit.relatedUnits.length) ? `<div class="shop-item-grid">${unit.relatedUnits.map(r=>{
     const ru = state.units.find(u=>u.id===r.unitId);
     if(!ru) return '';
     return `<a href="${viewToHash({type:'unit', id:ru.id})}" class="shop-item-card" data-view="unit" data-id="${ru.id}">
-      <div class="shop-item-icon-wrap">${ru.image ? `<img loading="lazy" decoding="async" class="shop-item-icon" src="${escapeHtml(String(ru.image))}"${cardFrameImgStyle(ru)}>` : `<div class="shop-item-icon-placeholder"></div>`}</div>
+      <div class="shop-item-icon-wrap">${ru.image ? `<img loading="lazy" decoding="async" class="shop-item-icon" src="${escapeHtml(thumbSrc(String(ru.image)))}"${thumbFullAttr(ru.image)}${cardFrameImgStyle(ru)}>` : `<div class="shop-item-icon-placeholder"></div>`}</div>
       <div class="shop-item-body"><div class="shop-item-name">${escapeHtml(ru.name)}</div>${r.note ? `<div class="shop-item-qty">${escapeHtml(r.note)}</div>` : ''}</div>
     </a>`;
   }).join('')}</div>` : '';
@@ -7270,15 +7320,15 @@ function renderItem(){
     <div class="content-body">${renderLinkedText(item.description) || '<p style="color:var(--text-faint);">暂无内容</p>'}</div>
     ${item.questline ? `<div class="section-label">任务线</div><div class="content-body">${renderLinkedText(item.questline)}</div>` : ''}
     ${evolvesUnits.length ? `<div class="section-label">完成后用于进化</div><div class="shop-item-grid">${evolvesUnits.map(evolvesUnit=>`<a href="${viewToHash({type:'unit', id:evolvesUnit.id})}" class="shop-item-card" data-view="unit" data-id="${evolvesUnit.id}">
-      <div class="shop-item-icon-wrap">${evolvesUnit.image ? `<img loading="lazy" decoding="async" class="shop-item-icon" src="${escapeHtml(String(evolvesUnit.image))}"${cardFrameImgStyle(evolvesUnit)}>` : `<div class="shop-item-icon-placeholder"></div>`}</div>
+      <div class="shop-item-icon-wrap">${evolvesUnit.image ? `<img loading="lazy" decoding="async" class="shop-item-icon" src="${escapeHtml(thumbSrc(String(evolvesUnit.image)))}"${thumbFullAttr(evolvesUnit.image)}${cardFrameImgStyle(evolvesUnit)}>` : `<div class="shop-item-icon-placeholder"></div>`}</div>
       <div class="shop-item-body"><div class="shop-item-name">${escapeHtml(evolvesUnit.name)}</div>${item.evolveQuantity ? `<div class="shop-item-qty">${formatNumberDisplay(escapeHtml(item.evolveQuantity))}</div>` : ''}</div>
     </a>`).join('')}</div>` : ''}
     ${linkedItem ? `<div class="section-label">关联物品</div><a href="${viewToHash({type:'item', id:linkedItem.id})}" class="shop-item-card" data-view="item" data-id="${linkedItem.id}" style="max-width:220px;">
-      <div class="shop-item-icon-wrap">${linkedItem.image ? `<img loading="lazy" decoding="async" class="shop-item-icon" src="${escapeHtml(String(linkedItem.image))}">` : `<div class="shop-item-icon-placeholder"></div>`}</div>
+      <div class="shop-item-icon-wrap">${linkedItem.image ? `<img loading="lazy" decoding="async" class="shop-item-icon" src="${escapeHtml(thumbSrc(String(linkedItem.image)))}"${thumbFullAttr(linkedItem.image)}>` : `<div class="shop-item-icon-placeholder"></div>`}</div>
       <div class="shop-item-body"><div class="shop-item-name">${escapeHtml(linkedItem.name)}</div>${item.linkedItemQuantity ? `<div class="shop-item-qty">${formatNumberDisplay(escapeHtml(item.linkedItemQuantity))}</div>` : ''}</div>
     </a>` : ''}
     ${referencingItems.length ? `<div class="section-label">被这些物品关联</div><div class="shop-item-grid">${referencingItems.map(ri=>`<a href="${viewToHash({type:'item', id:ri.id})}" class="shop-item-card" data-view="item" data-id="${ri.id}">
-      <div class="shop-item-icon-wrap">${ri.image ? `<img loading="lazy" decoding="async" class="shop-item-icon" src="${escapeHtml(String(ri.image))}">` : `<div class="shop-item-icon-placeholder"></div>`}</div>
+      <div class="shop-item-icon-wrap">${ri.image ? `<img loading="lazy" decoding="async" class="shop-item-icon" src="${escapeHtml(thumbSrc(String(ri.image)))}"${thumbFullAttr(ri.image)}>` : `<div class="shop-item-icon-placeholder"></div>`}</div>
       <div class="shop-item-body"><div class="shop-item-name">${escapeHtml(ri.name)}</div>${ri.linkedItemQuantity ? `<div class="shop-item-qty">${formatNumberDisplay(escapeHtml(ri.linkedItemQuantity))}</div>` : ''}</div>
     </a>`).join('')}</div>` : ''}
   `;
@@ -7342,7 +7392,8 @@ function renderSkinPage(){
   const skin = unit ? (unit.skins || []).find(s=>s.id === skinId) : null;
   if(!unit || !skin){ container.innerHTML = `<div class="empty-state"><h2>未找到这个皮肤</h2><p>它可能已经被删除了。</p></div>`; return; }
 
-  const mediaList = (Array.isArray(skin.media) ? skin.media.filter(Boolean) : (skin.image ? [skin.image] : []));
+  let mediaList = Array.isArray(skin.media) ? skin.media.filter(Boolean) : [];
+  if(!mediaList.length && skin.image) mediaList = [skin.image]; // same fallback the skin cards use
   const seriesObj = skin.series ? state.series.find(sr=>sr.id === skin.series) : null;
   const isLink = /^https?:\/\//i.test((skin.referenceUrl || '').trim());
   const mediaInner = (url)=> url
@@ -7437,7 +7488,7 @@ function renderSkinGalleryPage(){
     const mediaHtml = `<div class="skin-gallery-media-wrap">${media
       ? (isVideoUrl(media)
           ? `<video class="skin-gallery-media" src="${escapeHtml(String(media))}" autoplay loop muted playsinline></video>`
-          : `<div class="skin-gallery-bg" style="background-image:url('${escapeHtml(String(media))}');"></div><img class="skin-gallery-media" src="${escapeHtml(String(media))}" loading="lazy">`)
+          : `<div class="skin-gallery-bg" style="background-image:url('${escapeHtml(thumbSrc(String(media)))}');"></div><img class="skin-gallery-media" src="${escapeHtml(thumbSrc(String(media)))}"${thumbFullAttr(media)} loading="lazy">`)
       : `<div class="skin-gallery-empty">暂无图片</div>`}</div>`;
     const search = ((s.name||'') + ' ' + (u.name||'') + ' ' + (u.englishName||'') + ' ' + (seriesObj ? seriesObj.name : '')).toLowerCase();
     return `<a href="${viewToHash({type:'skin', id:u.id + '__' + s.id})}" class="skin-gallery-card" data-skin-id="${escapeHtml(s.id)}"${isAdmin ? ' draggable="true"' : ''} data-view="skin" data-id="${escapeHtml(u.id + '__' + s.id)}" data-search="${escapeHtml(search)}" title="${escapeHtml(s.name)} · ${escapeHtml(u.name)}">
@@ -7461,7 +7512,7 @@ function renderSkinGalleryPage(){
     if(unranked.length) groups.push({rarity:null, items:unranked});
     body = groups.map(g=>{
       const key = 'skins-rarity-' + (g.rarity ? g.rarity.id : 'unranked');
-      const peek = g.items.slice(0, 6).map(x=>{ const m = (Array.isArray(x.s.media) ? x.s.media.filter(Boolean)[0] : '') || x.s.image || ''; return (m && !isVideoUrl(m)) ? `<img loading="lazy" decoding="async" src="${escapeHtml(String(m))}">` : ''; }).join('');
+      const peek = g.items.slice(0, 6).map(x=>{ const m = (Array.isArray(x.s.media) ? x.s.media.filter(Boolean)[0] : '') || x.s.image || ''; return (m && !isVideoUrl(m)) ? `<img loading="lazy" decoding="async" src="${escapeHtml(thumbSrc(String(m)))}"${thumbFullAttr(m)}>` : ''; }).join('');
       return `<details class="rarity-section" data-rarity-key="${key}"${openRaritySections.has(key) ? ' open' : ''}>
         <summary class="rarity-section-head">${g.rarity ? rarityBadge(g.rarity.id) : '<span class="badge badge-common" style="background:var(--card);color:var(--text-faint);">未分级</span>'}${peek ? `<span class="rarity-section-peek">${peek}</span>` : ''}<span class="rarity-section-count">${g.items.length}</span><span class="rarity-section-arrow">▸</span></summary>
         <div class="skin-grid">${g.items.map(cardHtml).join('')}</div>
@@ -7624,7 +7675,7 @@ function renderGallery(type){
     cardsHtml = groups.map(g=>{
       const key = 'gallery-rarity-'+type+'-'+(g.rarity ? g.rarity.id : 'unranked');
       const isOpen = openRaritySections.has(key);
-      const peekHtml = g.items.slice(0,6).filter(e=>e.image).map(e=>`<img loading="lazy" decoding="async" src="${escapeHtml(String(e.image))}">`).join('');
+      const peekHtml = g.items.slice(0,6).filter(e=>e.image).map(e=>`<img loading="lazy" decoding="async" src="${escapeHtml(thumbSrc(String(e.image)))}"${thumbFullAttr(e.image)}>`).join('');
       return `
       <details class="rarity-section" data-rarity-key="${key}"${isOpen?' open':''}>
         <summary class="rarity-section-head">${groupBadgeHtml(g)}${peekHtml ? `<span class="rarity-section-peek">${peekHtml}</span>` : ''}<span class="rarity-section-count">${g.items.length}</span><span class="rarity-section-arrow">▸</span></summary>
@@ -8751,6 +8802,133 @@ async function importSettingsFromFile(file){
   }
 }
 
+// ===== Thumbnails for pictures that were uploaded before thumbnails existed =====
+async function deleteThumbOf(name, token){
+  if(!state.thumbList.includes(name)) return;
+  const cfg = githubImageConfig;
+  const tp = thumbPathFor(name);
+  try{
+    const g = await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${tp}`, { headers: ghHeaders(token) });
+    if(g.ok){
+      const sha = (await g.json()).sha;
+      await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${tp}`, {
+        method:'DELETE', headers: Object.assign({'Content-Type':'application/json'}, ghHeaders(token)),
+        body: JSON.stringify({ message: 'Delete ' + tp, sha })
+      });
+    }
+  }catch(e){ console.warn('thumbnail not deleted', e); }
+  state.thumbList = state.thumbList.filter(n=>n !== name);
+}
+
+let thumbJob = { scanning:false, running:false, stop:false, scan:null, done:0, failed:0, total:0, msg:'' };
+
+async function scanThumbs(){
+  if(thumbJob.scanning || thumbJob.running) return;
+  const token = getGithubToken(false);
+  if(!token){ showToast('没有输入 GitHub Token，已取消', 4000); return; }
+  thumbJob.scanning = true; thumbJob.msg = '正在读取仓库里的图片列表...'; refreshThumbUi();
+  try{
+    const cfg = githubImageConfig;
+    const repoRes = await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}`, { headers: ghHeaders(token) });
+    if(!repoRes.ok){ if(repoRes.status === 401 || repoRes.status === 403) clearGithubToken(); throw new Error('读取仓库失败（' + repoRes.status + '），Token 可能无效或没有权限'); }
+    const branch = (await repoRes.json()).default_branch || 'main';
+    const treeRes = await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`, { headers: ghHeaders(token) });
+    if(!treeRes.ok) throw new Error('读取图片列表失败（' + treeRes.status + '）');
+    const tree = (await treeRes.json()).tree || [];
+    const mainRe = new RegExp('^' + cfg.folder + '/([^/]+)$');
+    const thumbRe = new RegExp('^' + cfg.folder + '/thumbs/([^/]+)\\.webp$');
+    const mains = tree.filter(t=>t.type === 'blob' && mainRe.test(t.path)).map(t=>({ name: t.path.match(mainRe)[1], path: t.path, size: t.size || 0 }));
+    const thumbsInRepo = new Set(tree.filter(t=>t.type === 'blob' && thumbRe.test(t.path)).map(t=>t.path.match(thumbRe)[1]));
+    const eligible = mains.filter(f=>/\.(png|jpe?g|webp|avif)$/i.test(f.name));
+    const already = eligible.filter(f=>state.thumbList.includes(f.name));
+    const onlyRegister = eligible.filter(f=>!state.thumbList.includes(f.name) && thumbsInRepo.has(f.name.replace(/\.[^.]+$/, '')));
+    const todo = eligible.filter(f=>!state.thumbList.includes(f.name) && !thumbsInRepo.has(f.name.replace(/\.[^.]+$/, '')));
+    thumbJob.scan = { eligible: eligible.length, already: already.length, onlyRegister, todo, bytes: todo.reduce((a, f)=>a + f.size, 0), skipped: mains.length - eligible.length };
+    thumbJob.msg = '';
+  }catch(err){
+    thumbJob.scan = null; thumbJob.msg = String(err.message || err);
+  }
+  thumbJob.scanning = false;
+  refreshThumbUi();
+}
+
+async function putThumbWithBackoff(path, base64, token){
+  for(let attempt = 0; attempt < 4; attempt++){
+    const res = await githubPutFile(path, base64, token, 0);
+    if(res.status !== 403 && res.status !== 429) return res;
+    let msg = '';
+    try{ msg = (await res.clone().json()).message || ''; }catch(e){}
+    if(!/rate limit|secondary|abuse|too many/i.test(msg)) return res; // a real permission problem
+    const wait = (Number(res.headers && res.headers.get && res.headers.get('retry-after')) * 1000) || 60000;
+    thumbJob.msg = `触发了 GitHub 的限速，等待 ${Math.round(wait / 1000)} 秒后自动继续...`; refreshThumbUi();
+    await new Promise(r=>setTimeout(r, wait));
+  }
+  return { ok:false, status:429 };
+}
+
+async function runThumbJob(){
+  if(thumbJob.running || !thumbJob.scan) return;
+  const token = getGithubToken(false);
+  if(!token){ showToast('没有输入 GitHub Token，已取消', 4000); return; }
+  const scan = thumbJob.scan;
+  // thumbnails that already exist in the repo only need to be registered
+  scan.onlyRegister.forEach(f=>registerThumb(f.name));
+  const queue = scan.todo.slice();
+  thumbJob = Object.assign(thumbJob, { running:true, stop:false, done:0, failed:0, total:queue.length, msg:'' });
+  refreshThumbUi();
+  let sinceSave = 0, authProblem = false;
+  for(const f of queue){
+    if(thumbJob.stop) break;
+    try{
+      const imgRes = await fetch(f.path + '?t=' + Date.now());
+      if(!imgRes.ok) throw new Error('读取原图失败 ' + imgRes.status);
+      const tb = await makeThumbBlob(await imgRes.blob());
+      if(!tb) throw new Error('无法缩小这张图');
+      const res = await putThumbWithBackoff(thumbPathFor(f.name), await blobToBase64(tb), token);
+      if(res.status === 401 || res.status === 403){ clearGithubToken(); authProblem = true; break; }
+      if(!res.ok) throw new Error('上传失败 ' + res.status);
+      registerThumb(f.name);
+      thumbJob.done++; sinceSave++;
+    }catch(err){
+      console.warn('thumbnail failed for', f.path, err);
+      thumbJob.failed++;
+    }
+    if(sinceSave >= 8){ sinceSave = 0; await saveData(true); }
+    refreshThumbUi();
+    await new Promise(r=>setTimeout(r, 1200)); // stay under GitHub's limit for creating files
+  }
+  await saveData(true);
+  thumbJob.running = false;
+  thumbJob.msg = authProblem ? 'Token 无效或没有写入权限，已停止。请重新输入 Token 后再点「开始」。' : (thumbJob.stop ? '已停止，做好的缩略图已经保存，可以随时再点「开始」继续。' : '全部完成。');
+  thumbJob.scan = null; // the numbers are out of date now; scan again to check
+  refreshThumbUi();
+  render();
+}
+
+function refreshThumbUi(){
+  const wrap = document.getElementById('thumbToolWrap');
+  if(!wrap) return;
+  const j = thumbJob, sc = j.scan;
+  const mb = (b)=> (b / 1048576).toFixed(1) + ' MB';
+  let html = `<div class="hint" style="margin:0 0 10px;">已经有缩略图的图片：<b>${state.thumbList.length}</b> 张。</div>`;
+  if(j.running){
+    html += `<div class="hint" style="margin-bottom:8px;">正在做缩略图... <b>${j.done + j.failed}</b> / ${j.total}${j.failed ? `（失败 ${j.failed} 张）` : ''}</div>
+      <div style="height:8px;background:var(--card-hover);border-radius:6px;overflow:hidden;margin-bottom:10px;"><div style="height:100%;width:${j.total ? Math.round((j.done + j.failed) / j.total * 100) : 0}%;background:var(--gold);"></div></div>
+      <button class="btn btn-danger" id="stopThumbBtn">停止</button>`;
+  } else {
+    html += `<button class="btn btn-gold" id="scanThumbBtn" ${j.scanning ? 'disabled' : ''}>${j.scanning ? '检查中...' : '🔍 检查哪些图片还没有缩略图'}</button>`;
+    if(sc){
+      html += `<div class="hint" style="margin:10px 0;">仓库里共 ${sc.eligible} 张图片可以做缩略图：${sc.already} 张已经有了，<b>${sc.todo.length}</b> 张还没有（这些原图合计约 ${mb(sc.bytes)}）。${sc.onlyRegister.length ? `另外 ${sc.onlyRegister.length} 张的缩略图已在仓库里，会直接登记。` : ''}${sc.skipped ? `GIF、SVG 和视频（${sc.skipped} 个）不做缩略图。` : ''}</div>`;
+      html += (sc.todo.length || sc.onlyRegister.length) ? `<button class="btn btn-gold" id="startThumbBtn">▶ 开始生成（约 ${Math.max(1, Math.ceil(sc.todo.length * 1.5 / 60))} 分钟）</button>` : '<div class="hint">✅ 所有图片都已经有缩略图了。</div>';
+    }
+  }
+  if(j.msg) html += `<div class="hint" style="margin-top:10px;${/失败|无效|限速|无法/.test(j.msg) ? 'color:#e05555;' : ''}">${escapeHtml(j.msg)}</div>`;
+  wrap.innerHTML = html;
+  const sb = document.getElementById('scanThumbBtn'); if(sb) sb.addEventListener('click', scanThumbs);
+  const gb = document.getElementById('startThumbBtn'); if(gb) gb.addEventListener('click', runThumbJob);
+  const xb = document.getElementById('stopThumbBtn'); if(xb) xb.addEventListener('click', ()=>{ thumbJob.stop = true; thumbJob.msg = '正在停止...'; refreshThumbUi(); });
+}
+
 // ===== Cleanup of unused images stored in the GitHub repo =====
 let unusedImagesState = { loading:false, files:null, totalCount:0, usedCount:0, error:'' };
 
@@ -8832,7 +9010,7 @@ async function deleteSelectedUnusedImages(){
         body: JSON.stringify({ message: 'Delete ' + f.path, sha: f.sha })
       });
       if(res.status === 409 && attempt < 3){ attempt++; await new Promise(r=>setTimeout(r, 1200)); continue; }
-      if(res.ok || res.status === 404){ ok++; deleted.add(f.path); }
+      if(res.ok || res.status === 404){ ok++; deleted.add(f.path); await deleteThumbOf(f.name, token); }
       else if(res.status === 401 || res.status === 403){ clearGithubToken(); stop = true; fail++; }
       else { fail++; }
       done = true;
@@ -8840,6 +9018,7 @@ async function deleteSelectedUnusedImages(){
   }
   unusedImagesState.files = st.files.filter(f=>!deleted.has(f.path));
   unusedImagesState.totalCount = Math.max(0, st.totalCount - deleted.size);
+  await saveData(true); // the list of thumbnails may have changed
   showToast(stop ? `已删除 ${ok} 张，之后因 Token 无效或没有权限而停止，请重新输入 Token 再试` : `已删除 ${ok} 张${fail ? '，失败 ' + fail + ' 张' : ''}`, 7000);
   refreshUnusedImagesUi();
 }
@@ -9016,6 +9195,12 @@ function renderSettings(){
     </details>
 
     <details class="settings-block">
+      <summary class="section-label" style="margin-top:0;">缩略图（让列表页更快）</summary>
+      <div class="hint" style="margin-bottom:14px;">列表页（单位、分组、皮肤、队伍等）只需要很小的图。新上传的图片会<b>自动</b>同时存一张小的缩略图。以前上传的图片没有，可以在这里一次补做：网站会逐张读取原图、缩小，再存进仓库的 <code>images/thumbs/</code> 文件夹。原图不会被改动，做好之后列表页的流量会少很多。过程中请不要关掉这个页面。</div>
+      <div id="thumbToolWrap"></div>
+    </details>
+
+    <details class="settings-block">
       <summary class="section-label" style="margin-top:0;">清理未使用图片</summary>
       <div class="hint" style="margin-bottom:14px;">
         图片一选好就会立刻上传到 GitHub 仓库，就算之后没有保存、或把条目里的图片删掉，仓库里的图片文件也不会自动消失。这里会把仓库 <code>images/</code> 文件夹里的图片，和整个 wiki 数据里用到的图片逐一比对，列出<b>没有被任何条目使用</b>的图片，由你确认后再删除。<br>
@@ -9131,6 +9316,7 @@ function renderSettings(){
 
   wireSettingsBindElements(container, renderSettings);
   refreshUnusedImagesUi();
+  refreshThumbUi();
   applyPendingSettingsFocus(container);
   const dlBtn = document.getElementById('downloadFullExportBtn');
   if(dlBtn) dlBtn.addEventListener('click', downloadFullExport);
