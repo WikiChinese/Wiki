@@ -161,19 +161,15 @@ a.floor-card{text-decoration:none;color:inherit;transition:border-color .15s, tr
 .skin-gallery-series .skin-card-series-tag{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:top;}
 .mark-tip{position:fixed;z-index:300;max-width:min(320px,90vw);min-width:160px;pointer-events:none;padding:10px 12px 11px;border-radius:12px;border:1px solid var(--mc-bd,var(--border));border-left:4px solid var(--mc,var(--gold));background:linear-gradient(135deg,var(--mc-bg,rgba(201,162,75,.25)) 0%,transparent 80%),#171a24;box-shadow:0 10px 28px rgba(0,0,0,.55);animation:markTipIn .12s ease-out;}
 @keyframes markTipIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
-.marks-panel{margin:18px 0;padding:12px 16px 16px;border:1px solid var(--border);border-radius:14px;background:linear-gradient(160deg, rgba(201,162,75,.07) 0%, rgba(255,255,255,.015) 60%), var(--card);}
-.marks-panel>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px;color:var(--text-dim);user-select:none;}
-.marks-panel>summary::-webkit-details-marker{display:none;}
-.marks-panel>summary::before{content:'▸';color:var(--gold-dim);display:inline-block;transition:transform .15s;}
-.marks-panel[open]>summary::before{transform:rotate(90deg);}
-.marks-panel-count{font-size:11px;color:var(--text-faint);border:1px solid var(--border);border-radius:10px;padding:0 7px;font-weight:600;}
-.marks-panel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:12px;}
-.mark-card{position:relative;border-radius:12px;padding:10px 12px 11px;border:1px solid var(--mc-bd,var(--border));border-left:4px solid var(--mc,var(--gold));background:linear-gradient(135deg,var(--mc-bg,rgba(201,162,75,.14)) 0%,transparent 75%),var(--panel,var(--card));}
 .mark-card-head{display:flex;align-items:center;gap:8px;min-width:0;}
 .mark-card-icon{width:24px;height:24px;border-radius:50%;object-fit:cover;flex-shrink:0;}
 .mark-card-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;margin:0 6px;}
 .mark-card-name{font-weight:700;font-size:14px;color:var(--mc,var(--gold));overflow-wrap:anywhere;flex:1;min-width:0;}
 .mark-card-type{font-size:10.5px;color:var(--text-faint);border:1px solid var(--border);border-radius:8px;padding:0 6px;flex-shrink:0;}
+.mark-tip .mark-card-desc p{margin:0 0 4px;}
+.mark-tip .mark-card-desc ul.md-list{margin:0 0 4px;}
+.mark-tip .mark-card-desc li{margin-bottom:3px;}
+.mark-tip .mark-card-desc .mark-chip-inline{font-size:11.5px;}
 .mark-card-desc{font-size:12.5px;line-height:1.55;color:var(--text-dim);margin-top:7px;overflow-wrap:anywhere;}
 .team-list{display:flex;flex-direction:column;gap:22px;}
 .team-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;}
@@ -3289,37 +3285,8 @@ function inline(s){
   e = e.replace(/\[\[([^\|\]]+?)(?:\|([^\]]+))?\]\]/g, (match, name, val) => renderInlineMarkToken(name.trim(), val ? val.trim() : ''));
   return e;
 }
-// A background panel listing the status marks / enemy mechanics that a unit, familiar or memoria uses:
-// the ones ticked on it, plus every [[name]] token written anywhere in its text.
+// Colour helper for the mark hover card: only plain hex colours can be tinted, everything else falls back to gold.
 function markPanelColor(c){ return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(c||'')) ? c : '#c9a24b'; }
-function marksPanelHtml(entity){
-  if(!entity) return '';
-  const refs = [], seen = new Set();
-  const addRef = (type, obj)=>{ const k = type + ':' + obj.id; if(!seen.has(k)){ seen.add(k); refs.push({type, obj}); } };
-  (entity.marks || []).forEach(id=>{ const m = state.marks.find(x=>x.id === id); if(m) addRef('mark', m); });
-  const text = JSON.stringify(entity);
-  const re = /\[\[([^|\]]+?)(?:\|[^\]]*)?\]\]/g;
-  let mt;
-  while((mt = re.exec(text))){
-    const name = mt[1].trim();
-    const m = state.marks.find(x=>x.name === name);
-    if(m){ addRef('mark', m); continue; }
-    const em = state.enemyMechanics.find(x=>x.name === name);
-    if(em) addRef('mech', em);
-  }
-  if(!refs.length) return '';
-  const cards = refs.map(({type, obj})=>{
-    const col = markPanelColor(obj.color);
-    const icon = obj.image ? `<img class="mark-card-icon" loading="lazy" decoding="async" src="${escapeHtml(thumbSrc(String(obj.image)))}"${thumbFullAttr(obj.image)}>` : `<span class="mark-card-dot" style="background:${col};"></span>`;
-    const desc = obj.description ? escapeHtml(obj.description).replace(/\n/g, '<br>') : '';
-    return `<div class="mark-card" style="--mc:${col};--mc-bg:${hexToRgba(col, 0.18)};--mc-bd:${hexToRgba(col, 0.5)};">
-      <div class="mark-card-head">${icon}<span class="mark-card-name">${escapeHtml(obj.name)}</span><span class="mark-card-type">${type === 'mark' ? '状态标记' : '敌方机制'}</span></div>
-      ${desc ? `<div class="mark-card-desc">${desc}</div>` : ''}
-    </div>`;
-  }).join('');
-  return `<details class="marks-panel" open><summary>🔖 状态标记 / 敌方机制 <span class="marks-panel-count">${refs.length}</span></summary><div class="marks-panel-grid">${cards}</div></details>`;
-}
-
 function markTipLookup(kind, id){
   const pool = {mark:state.marks, mech:state.enemyMechanics, element:state.elements, group:state.groups, modifier:state.modifiers, loot:state.lootCards}[kind];
   return pool ? pool.find(x=>x.id === id) : null;
@@ -3338,12 +3305,12 @@ function showMarkTip(target){
   if(!obj) return;
   const col = markPanelColor(obj.color);
   const icon = obj.image ? `<img class="mark-card-icon" src="${escapeHtml(thumbSrc(String(obj.image)))}"${thumbFullAttr(obj.image)}>` : `<span class="mark-card-dot" style="background:${col};"></span>`;
-  const desc = obj.description ? escapeHtml(obj.description).replace(/\n/g, '<br>') : '';
+  const desc = obj.description ? renderMarkdownLite(obj.description) : '';
   const tip = document.createElement('div');
   tip.className = 'mark-tip';
   tip.setAttribute('role', 'tooltip');
   tip.style.cssText = `--mc:${col};--mc-bg:${hexToRgba(col, 0.28)};--mc-bd:${hexToRgba(col, 0.65)};`;
-  tip.innerHTML = `<div class="mark-card-head">${icon}<span class="mark-card-name">${escapeHtml(obj.name)}</span><span class="mark-card-type">${MARK_TIP_LABELS[target.dataset.tipKind] || ''}</span></div>${desc ? `<div class="mark-card-desc">${desc}</div>` : ''}`;
+  tip.innerHTML = `<div class="mark-card-head">${icon}<span class="mark-card-name">${escapeHtml(obj.name)}</span><span class="mark-card-type">${MARK_TIP_LABELS[target.dataset.tipKind] || ''}</span></div>${desc ? `<div class="mark-card-desc content-body">${desc}</div>` : ''}`;
   document.body.appendChild(tip);
   const r = target.getBoundingClientRect(), tr = tip.getBoundingClientRect();
   let top = r.top - tr.height - 10;
@@ -7062,7 +7029,6 @@ function renderUnit(){
         </div>
       </div>
     </div>
-    ${marksPanelHtml(unit)}
     <div class="section-label">被动</div>
     ${passivesHtml}
     <div class="section-label">技能 / 能力</div>
@@ -8261,7 +8227,6 @@ function renderSimpleEntity(type){
         return t ? `<span class="mark-chip" style="${coloredChipStyle(t.color)}">${t.image?`<img loading="lazy" decoding="async" src="${escapeHtml(String(t.image))}">`:''}${escapeHtml(t.name)}</span>` : '';
       }).join('') : (entity.obtainWay?`<span class="badge badge-common" style="background:var(--card);color:var(--text-faint);">获取：${autoLinkUnitNames(escapeHtml(entity.obtainWay), [entity.id])}</span>`:'')}${marksHtml}</div>
     </div>
-    ${marksPanelHtml(entity)}
     <div class="section-label">被动</div>
     ${passivesHtml}
     ${linkedFamiliesHtml ? `<div class="section-label">使魔</div>${linkedFamiliesHtml}` : ''}
